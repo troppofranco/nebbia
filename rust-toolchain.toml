@@ -1,0 +1,6 @@
+# Toolchain for the nb workspace. It is also picked up by rustup inside
+# engine/, so it must stay on a stable channel that Gecko accepts.
+[toolchain]
+channel = "stable"
+components = ["clippy", "rustfmt"]
+profile = "minimal"

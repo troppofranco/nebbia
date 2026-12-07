@@ -1,0 +1,7 @@
+# Sorgente Firefox estratto e patchato da `nb-tool fetch` / `nb-tool apply`.
+/engine/
+/engine.tmp/
+# Tarball scaricati (verificati via SHA-256 prima dell'uso).
+/.cache/
+# Output di Cargo.
+/target/

@@ -1,0 +1,28 @@
+<p align="center"><img src="branding/logo.svg" width="128" alt="Logo di Nebbia"></p>
+
+# Nebbia
+
+Nebbia è un browser desktop open source basato su Firefox: estetica ispirata a Zen,
+privacy ispirata a LibreWolf, niente telemetria né bloat.
+
+> **Stato: Fase 0.** Il repository scarica, verifica e compila Firefox
+> vanilla. Branding, debloat e UI arrivano nelle fasi successive (vedi
+> [docs/architecture.md](docs/architecture.md)).
+
+## Avvio rapido (Linux)
+
+```sh
+cargo build --release -p nb-tool
+./target/release/nb-tool fetch   # Firefox sorgente in engine/, SHA-256 verificato
+./target/release/nb-tool apply   # applica patches/
+./target/release/nb-tool build   # mach build con mozconfigs/linux-dev
+./target/release/nb-tool run
+```
+
+Requisiti e tempi: [docs/building.md](docs/building.md).
+
+## Licenza
+
+[MPL 2.0](LICENSE), come Firefox. "Firefox" è un marchio di Mozilla: questo
+progetto non lo usa per il proprio nome né per le proprie icone. Il logo di
+Nebbia ([branding/logo.svg](branding/logo.svg)) è un disegno originale.

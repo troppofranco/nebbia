@@ -1,0 +1,30 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+[package]
+name = "nb-tool"
+version = "0.1.0"
+description = "Build tooling for the Nebbia browser: fetch, patch and build the Firefox source"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = "1.0.105"
+clap = { version = "4.6.10", features = ["derive"] }
+# Pre-generated bindings: no libclang needed at build time.
+liblzma = { version = "0.4.9", default-features = false }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+tar = "0.4.46"
+# Default features: rustls with the aws-lc-rs provider (post-quantum key
+# exchange) and the webpki-roots CA list. No native-tls/OpenSSL.
+ureq = { version = "3.6.0", default-features = false, features = ["rustls"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"

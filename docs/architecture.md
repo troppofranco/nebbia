@@ -1,0 +1,64 @@
+# Architettura
+
+> Il browser si chiama **Nebbia** (nome scelto per ora, può cambiare). Crate,
+> CLI, objdir e variabili CSS usano l'abbreviazione `nb`.
+
+## Patch set sopra il sorgente upstream
+
+Il repository **non** è un fork di mozilla-central. Contiene solo ciò che
+cambia rispetto a una release stabile di Firefox:
+
+```
+upstream.json   release Firefox tracciata, URL e SHA-256 del tarball sorgente
+patches/        modifiche al sorgente, numerate e applicate in ordine
+mozconfigs/     opzioni di build per piattaforma
+crates/         codice Rust (workspace Cargo unico)
+docs/           questa documentazione
+```
+
+`engine/` (ignorato da git) è il sorgente di Firefox estratto. È esso stesso un
+repository git:
+
+```
+upstream-161.0.1  ← tag: tarball Mozilla così com'è, verificato via SHA-256
+  └ 0001-….patch  ← un commit per patch, autore "nb-tool"
+    └ 0002-….patch
+```
+
+Così `nb-tool apply` riparte sempre dal tag e riapplica tutto, e una patch che
+non si applica viene indicata per nome con i file in conflitto. Lo stesso
+schema regge il `rebase` su una nuova versione (Fase 9).
+
+## nb-tool
+
+CLI in Rust (`crates/tool`). Comandi disponibili dalla Fase 0:
+
+| Comando | Cosa fa |
+|---|---|
+| `fetch [--force]` | Scarica il tarball pinnato, verifica lo SHA-256, lo estrae in `engine/`, crea commit e tag di base. Riusa la copia in `.cache/` se l'hash coincide. |
+| `apply` | Riporta `engine/` al tag di base e applica `patches/`. Si rifiuta se ci sono modifiche non salvate o commit non fatti da nb-tool. |
+| `reset [--discard-changes]` | Riporta `engine/` al sorgente originale (l'objdir resta). |
+| `status` | Versione tracciata e patch applicate. |
+| `build`, `run` | `mach build` / `mach run` con `MOZCONFIG=mozconfigs/<nome>`. |
+| `mach -- <args>` | Qualsiasi comando mach con il nostro mozconfig. |
+
+Scelte di sicurezza:
+
+- download solo HTTPS, solo da `archive.mozilla.org`; i redirect sono seguiti
+  a mano e ogni hop è ricontrollato contro l'allowlist;
+- l'hash è calcolato durante il download e il file viene scartato se non
+  coincide; un download troncato è un errore;
+- estrazione con `tar::Entry::unpack_in` (rifiuta percorsi assoluti, `..` e
+  scritture attraverso symlink) in una cartella di staging, poi rename atomico;
+- git viene invocato con hook disattivati, nessuna firma, identità fissa e
+  `GIT_CEILING_DIRECTORIES`, così non può mai agire sul repository padre.
+
+TLS: `ureq` + `rustls` con il provider `aws-lc-rs` (scambio di chiavi
+post-quantistico) e le root CA di `webpki-roots`. Niente OpenSSL.
+
+## Politica Rust
+
+Vedi il prompt di progetto: tutto il codice nuovo non-UI in Rust, workspace
+unico, `unsafe` vietato (`unsafe_code = "deny"` nel workspace; i crate FFI con
+Gecko lo abiliteranno localmente e clippy impone il commento `// SAFETY:`),
+`cargo deny` per licenze e advisory.
