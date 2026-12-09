@@ -1,0 +1,81 @@
+Nebbia: Layout settings in Appearance.
+
+Adds a "Layout" group to Settings > Appearance with the two switches of
+the layout stylesheet (patches/0201-ui-layout-stylesheet.patch): float the
+page (nebbia.ui.floating) and compact toolbar (nebbia.ui.compact). Both are
+plain pref checkboxes; the stylesheet follows the prefs through -moz-pref()
+media queries. Texts in nebbia.ftl.
+
+diff --git a/browser/components/preferences/config/appearance.mjs b/browser/components/preferences/config/appearance.mjs
+index 7675fab225..a5d6958c25 100644
+--- a/browser/components/preferences/config/appearance.mjs
++++ b/browser/components/preferences/config/appearance.mjs
+@@ -431,3 +431,35 @@ SettingGroupManager.registerGroups({
+     ],
+   },
+ });
++
++Preferences.addAll([
++  { id: "nebbia.ui.floating", type: "bool" },
++  { id: "nebbia.ui.compact", type: "bool" },
++]);
++
++Preferences.addSetting({
++  id: "nebbiaFloating",
++  pref: "nebbia.ui.floating",
++});
++
++Preferences.addSetting({
++  id: "nebbiaCompact",
++  pref: "nebbia.ui.compact",
++});
++
++SettingGroupManager.registerGroups({
++  nebbiaLayout: {
++    l10nId: "nebbia-layout-group",
++    headingLevel: 2,
++    items: [
++      {
++        id: "nebbiaFloating",
++        l10nId: "nebbia-layout-floating",
++      },
++      {
++        id: "nebbiaCompact",
++        l10nId: "nebbia-layout-compact",
++      },
++    ],
++  },
++});
+diff --git a/browser/components/preferences/preferences.js b/browser/components/preferences/preferences.js
+index 08ffad97b4..b7bde841a8 100644
+--- a/browser/components/preferences/preferences.js
++++ b/browser/components/preferences/preferences.js
+@@ -281,6 +281,7 @@ const CONFIG_PANES = Object.freeze({
+       "browserTheme",
+       "browserIconEntry",
+       "windowDensity",
++      "nebbiaLayout",
+       "relatedSettings",
+     ],
+     module: "chrome://browser/content/preferences/config/appearance.mjs",
+diff --git a/browser/locales/en-US/browser/preferences/nebbia.ftl b/browser/locales/en-US/browser/preferences/nebbia.ftl
+index 4790dde1f3..1034098dcd 100644
+--- a/browser/locales/en-US/browser/preferences/nebbia.ftl
++++ b/browser/locales/en-US/browser/preferences/nebbia.ftl
+@@ -53,3 +53,16 @@ nebbia-fingerprinting-strict =
+ nebbia-fingerprinting-maximum =
+     .label = Maximum
+     .description = Strict, plus gray margins around pages so the window size gives nothing away, and WebGL off. Maps, 3D graphics and some games will not work.
++
++## Nebbia: window layout.
++
++nebbia-layout-group =
++    .label = Layout
++
++nebbia-layout-floating =
++    .label = Float the page
++    .description = Show the page with rounded corners and a small margin, inside one frame with the toolbar and the sidebar.
++
++nebbia-layout-compact =
++    .label = Compact toolbar
++    .description = Hide the toolbar until you move the pointer to the top edge of the window or press Ctrl+L.

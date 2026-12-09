@@ -1,6 +1,6 @@
 # net-audit: Nebbia 161.0.1
 
-Build di sviluppo Linux x86_64, patch 0001–0103, 9 dicembre 2026. Generato con `nb-tool net-audit --out` (modalità rigorosa: fallisce su host fuori da `net/allowlist.txt`). Esito: 14 host, tutti ammessi, nessuno di Google, nessuna connessione fuori dal proxy.
+Build di sviluppo Linux x86_64, patch 0001–0202, 9 dicembre 2026. Generato con `nb-tool net-audit --out` (modalità rigorosa: fallisce su host fuori da `net/allowlist.txt`). Esito: 14 host, tutti ammessi, nessuno di Google, nessuna connessione fuori dal proxy. Il mirror della lista anti-malware di uBlock (`malware-filter.gitlab.io` o `curbengh.github.io`) cambia da un avvio all'altro; entrambi sono ammessi.
 
 | Host | Via | Scenarios | Ports | Count | Allowed by |
 |---|---|---|---|---|---|

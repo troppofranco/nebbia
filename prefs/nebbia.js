@@ -157,3 +157,13 @@ pref("webgl.disabled", false);
 // (media.peerconnection.ice.obfuscate_host_addresses).
 pref("media.peerconnection.ice.default_address_only", true);
 pref("media.peerconnection.ice.proxy_only_if_behind_proxy", true);
+
+// --- Phase 5: interface ----------------------------------------------------
+// Tabs in the sidebar, as in Zen; Firefox's own vertical tabs.
+pref("sidebar.verticalTabs", true);
+// The "drag tabs here to pin them" card at the top of the vertical tabs.
+pref("sidebar.verticalTabs.dragToPinPromo.dismissed", true);
+// Layout stylesheet (patches/0201-ui-layout-stylesheet.patch), switched in
+// Settings > Appearance > Layout (patches/0202-settings-layout.patch).
+pref("nebbia.ui.floating", true); // defined-in: browser/themes/shared/nebbia/ui.css
+pref("nebbia.ui.compact", false); // defined-in: browser/themes/shared/nebbia/ui.css

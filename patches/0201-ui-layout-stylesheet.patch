@@ -1,0 +1,108 @@
+Nebbia: layout stylesheet (floating page, compact toolbar).
+
+Nebbia's look: the page floats inside one frame shared by the toolbar and
+the sidebar, with a gap and rounded corners, and an optional compact mode
+in which the toolbar slides over the page only when the pointer reaches the
+top edge or the address bar has focus.
+
+One stylesheet, browser/themes/shared/nebbia/ui.css, loaded last by
+browser.xhtml. Each part sits behind a -moz-pref() media query
+(nebbia.ui.floating, nebbia.ui.compact; defaults in prefs/nebbia.js), so it
+is switched without code, and sized by --nebbia-* variables that themes may
+override. No change to Firefox's own rules. See docs/ui.md.
+
+diff --git a/browser/base/content/browser.xhtml b/browser/base/content/browser.xhtml
+index e5ea873ace..4009713f4a 100644
+--- a/browser/base/content/browser.xhtml
++++ b/browser/base/content/browser.xhtml
+@@ -58,6 +58,7 @@
+     rel="stylesheet"
+     href="chrome://global/content/resistfingerprinting/letterboxing.css"
+   />
++  <link rel="stylesheet" href="chrome://browser/skin/nebbia/ui.css" />
+ 
+   <link rel="localization" href="branding/brand.ftl"/>
+   <link rel="localization" href="browser/allTabsMenu.ftl"/>
+diff --git a/browser/themes/shared/jar.inc.mn b/browser/themes/shared/jar.inc.mn
+index 2ee4fc2ce2..392161502a 100644
+--- a/browser/themes/shared/jar.inc.mn
++++ b/browser/themes/shared/jar.inc.mn
+@@ -20,6 +20,7 @@
+   skin/classic/browser/blockedSite.css                         (../shared/blockedSite.css)
+   skin/classic/browser/browser-colors.css                      (../shared/browser-colors.css)
+   skin/classic/browser/browser-shared.css                      (../shared/browser-shared.css)
++  skin/classic/browser/nebbia/ui.css                           (../shared/nebbia/ui.css)
+   skin/classic/browser/formautofill-notification.css           (../shared/formautofill-notification.css)
+   skin/classic/browser/identity-credential-notification.css    (../shared/identity-credential-notification.css)
+   skin/classic/browser/menupanel.css                           (../shared/menupanel.css)
+diff --git a/browser/themes/shared/nebbia/ui.css b/browser/themes/shared/nebbia/ui.css
+new file mode 100644
+index 0000000000..f00b1d42a5
+--- /dev/null
++++ b/browser/themes/shared/nebbia/ui.css
+@@ -0,0 +1,65 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++/* Nebbia's layout. Each part is switched by a pref (prefs/nebbia.js) and
++ * sized by variables that themes may override. */
++
++:root {
++  --nebbia-gap: 8px;
++  --nebbia-radius: 10px;
++  --nebbia-compact-strip: 6px;
++  --nebbia-compact-duration: 150ms;
++}
++
++@media -moz-pref("nebbia.ui.floating") {
++  :root:not([inDOMFullscreen]) {
++    #nav-bar {
++      background-color: transparent;
++    }
++
++    #tabbrowser-tabbox {
++      padding-inline-end: var(--nebbia-gap);
++      padding-block-end: var(--nebbia-gap);
++    }
++
++    #tabbrowser-tabpanels .browserContainer {
++      --content-area-start-radius: var(--nebbia-radius);
++      border-radius: var(--nebbia-radius);
++      border-block-start: none;
++      outline: 0.01px solid var(--chrome-content-separator-color);
++      box-shadow: var(--content-area-shadow);
++    }
++  }
++}
++
++@media -moz-pref("nebbia.ui.compact") {
++  :root:not([customizing], [inDOMFullscreen]) {
++    #navigator-toolbox {
++      height: var(--nebbia-compact-strip);
++      overflow: visible;
++      z-index: 10;
++
++      > * {
++        flex-shrink: 0;
++      }
++    }
++
++    #nav-bar {
++      background-color: var(--toolbox-background-color);
++      border-end-start-radius: var(--nebbia-radius);
++      border-end-end-radius: var(--nebbia-radius);
++      box-shadow: var(--content-area-shadow);
++      transform: translateY(-100%);
++      transition: transform var(--nebbia-compact-duration) ease;
++
++      @media (prefers-reduced-motion: reduce) {
++        transition: none;
++      }
++    }
++
++    #navigator-toolbox:is(:hover, :focus-within, :has([open])) #nav-bar {
++      transform: none;
++    }
++  }
++}
