@@ -1,0 +1,53 @@
+Nebbia: rename the built-in features we keep, so the UI does not show
+"Firefox" as a product name.
+
+Only local features are renamed: screenshots, translations, address bar
+suggestions, the home page, the tab overview (Firefox View) and labs.
+Terms naming real Mozilla services (Monitor, Relay, VPN, Send, Profiler,
+Thunderbird, Fakespot, Firefox Enterprise) keep their names: those
+features are removed or hidden in Phase 2, and renaming a third-party
+service would mislead users.
+
+diff --git a/toolkit/locales/en-US/toolkit/branding/brandings.ftl b/toolkit/locales/en-US/toolkit/branding/brandings.ftl
+index 5a6374d..b377e38 100644
+--- a/toolkit/locales/en-US/toolkit/branding/brandings.ftl
++++ b/toolkit/locales/en-US/toolkit/branding/brandings.ftl
+@@ -20,10 +20,10 @@
+ -mozmonitor-brand-name = Mozilla Monitor
+ -pocket-brand-name = Pocket
+ -send-brand-name = Firefox Send
+--screenshots-brand-name = Firefox Screenshots
++-screenshots-brand-name = Screenshots
+ -mozilla-vpn-brand-name = Mozilla VPN
+ -profiler-brand-name = Firefox Profiler
+--translations-brand-name = Firefox Translations
++-translations-brand-name = Translations
+ -relay-brand-name = Firefox Relay
+ -relay-brand-short-name = Relay
+ -fakespot-brand-name = Fakespot
+@@ -43,21 +43,21 @@
+ 
+ # “Suggest” can be localized, “Firefox” must be treated as a brand
+ # and kept in English.
+--firefox-suggest-brand-name = Firefox Suggest
++-firefox-suggest-brand-name = Suggestions
+ 
+ # ”Home" can be localized, “Firefox” must be treated as a brand
+ # and kept in English.
+--firefox-home-brand-name = Firefox Home
++-firefox-home-brand-name = Home
+ 
+ # View" can be localized, “Firefox” must be treated as a brand
+ # and kept in English.
+--firefoxview-brand-name = Firefox View
++-firefoxview-brand-name = Tab Overview
+ 
+ # Firefox Labs is the name for a page in Settings to allow users to learn about
+ # experimental and in-development features, and turn those features on and off.
+ # The "Labs" portion can be localized, “Firefox” must be treated as a brand
+ # and kept in English.
+--firefoxlabs-brand-name = Firefox Labs
++-firefoxlabs-brand-name = Labs
+ 
+ -smart-window-brand-name =
+     { $plural-form ->

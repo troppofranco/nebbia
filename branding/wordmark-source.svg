@@ -1,0 +1,10 @@
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<!-- Source of wordmark.svg. Regenerate with:
+     nb-tool branding outline branding/wordmark-source.svg branding/wordmark.svg \
+       (font option) /usr/share/fonts/inter/Inter.ttc
+     Font: Inter Display SemiBold (SIL Open Font License 1.1). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 120">
+  <text x="10" y="90" font-family="Inter Display" font-weight="600" font-size="88" letter-spacing="-1.5" fill="#000000">Nebbia</text>
+</svg>

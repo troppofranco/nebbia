@@ -7,7 +7,8 @@
 # Options checked against Firefox 161.0.1 (build/moz.configure,
 # toolkit/moz.configure).
 
-ac_add_options --enable-application=browser
+# Shared Nebbia options: branding, names, profile, user agent.
+. "$topsrcdir/../mozconfigs/common"
 
 # Download clang, the WASI sysroot (needed by the RLBox wasm sandbox, which
 # stays enabled), cbindgen, nasm, node and sccache from Mozilla CI into

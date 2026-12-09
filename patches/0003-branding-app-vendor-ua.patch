@@ -1,0 +1,36 @@
+Nebbia: set the vendor and the user agent name.
+
+MOZ_APP_VENDOR and MOZ_APP_UA_NAME are project_flag
+options (toolkit/moz.configure): they only accept values implied by the
+project's moz.configure, not from a mozconfig or a branding configure.sh.
+Firefox itself implies MOZ_APP_VENDOR here, and mobile/android/moz.configure
+implies MOZ_APP_UA_NAME the same way.
+
+- MOZ_APP_VENDOR=Nebbia: application.ini's Vendor field. With the app name
+  it also gives the profile directory, $XDG_CONFIG_HOME/nebbia/nebbia on
+  Linux, never shared with Firefox (toolkit/xre/nsXREDirProvider.cpp).
+- MOZ_APP_UA_NAME=Firefox: without it the user agent would fall back to the
+  app name ("Nebbia/161"), breaking sites that sniff the UA and making users
+  stand out.
+
+MOZ_APP_ID stays Firefox's: addons.mozilla.org and extension manifests use
+it for compatibility.
+
+MOZ_APP_PROFILE stays unset: with it, GetLegacyOrXDGHomePath skips the XDG
+directory on purpose, puts the profile in ~/.nebbia and creates an empty
+~/nebbia at every start.
+
+diff --git a/browser/moz.configure b/browser/moz.configure
+index 8979a2e..b9d3c9a 100644
+--- a/browser/moz.configure
++++ b/browser/moz.configure
+@@ -11,7 +11,8 @@ imply_option("MOZ_NORMANDY", True)
+ imply_option("MOZ_PROFILE_MIGRATOR", True)
+ 
+ 
+-imply_option("MOZ_APP_VENDOR", "Mozilla")
++imply_option("MOZ_APP_VENDOR", "Nebbia")
++imply_option("MOZ_APP_UA_NAME", "Firefox")
+ imply_option("MOZ_APP_ID", "{ec8030f7-c20a-464f-9b0e-13a3a9e97384}")
+ # Include the DevTools client, not just the server (which is the default)
+ imply_option("MOZ_DEVTOOLS", "all")

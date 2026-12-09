@@ -1,0 +1,75 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#
+# Allowlist for `nb-tool audit-branding`: user-visible strings that may
+# still say "Firefox" or "Mozilla", one per line as
+#   <message-id or path/suffix:message-id>  <reason>
+# Every entry needs a reason. Entries tagged [Phase N] must be revisited in
+# that phase; the audit warns about entries that no longer match anything.
+
+## Facts about Mozilla, which still runs these services for Nebbia users.
+addon-badge-line4                                   Extensions built by Mozilla are labelled as such (factual)
+addon-install-error-hard-blocked                    Mozilla's add-on policies apply to addons.mozilla.org
+details-notification-hard-blocked-extension         Mozilla's add-on policies apply to addons.mozilla.org
+details-notification-hard-blocked-other             Mozilla's add-on policies apply to addons.mozilla.org
+unified-extensions-mb-blocklist-error-single        Mozilla's add-on policies apply to addons.mozilla.org
+unified-extensions-mb-blocklist-error-multiple      Mozilla's add-on policies apply to addons.mozilla.org
+plugins-openh264-description                        OpenH264 is downloaded by Mozilla's infrastructure (factual)
+identity-custom-root                                Nebbia uses Mozilla's root certificate store (factual)
+identity-description-custom-root2                   Nebbia uses Mozilla's root certificate store (factual)
+netmonitor.security.state.secure-custom-root        Nebbia uses Mozilla's root certificate store (factual)
+cert-error-mitm-mozilla                             Nebbia uses Mozilla's root certificate store (factual)
+cert-error-mitm-connection                          Nebbia uses Mozilla's root certificate store (factual)
+certErrorMitM2                                      Nebbia uses Mozilla's root certificate store (factual)
+certErrorMitM3                                      Nebbia uses Mozilla's root certificate store (factual)
+process-type-privilegedmozilla                      Name of a Gecko process type shown in about:processes
+app-basics-key-mozilla                              about:support row naming Mozilla's location service key
+add-engine-name-placeholder                         Example text ("e.g., Mozilla Developer Network")
+about-mozilla-title-6-27                            about:mozilla quotes "The Book of Mozilla" (Gecko heritage)
+about-mozilla-from-6-27                             about:mozilla quotes "The Book of Mozilla" (Gecko heritage)
+recommended-theme-1                                 Firefox Color is a Mozilla web service
+addon-badge-recommended4                            Mozilla runs the Recommended Extensions programme on addons.mozilla.org (factual)
+discopane-intro3                                    Mozilla's recommendations; the pane is hidden (extensions.getAddons.showPane, prefs/nebbia.js)
+
+## Names of Mozilla services and products (brandings.ftl terms).
+-profiler-brand-name                                Firefox Profiler is a Mozilla web service (DevTools)
+-thunderbird-brand-name                             Another Mozilla product, named in migration texts
+-firefox-enterprise-brand-name                      Mozilla's enterprise offering, named in policy texts
+-monitor-brand-name                                 Mozilla Monitor is a Mozilla service; its report link is off (browser.contentblocking.report.monitor.enabled)
+-mozmonitor-brand-name                              Mozilla Monitor is a Mozilla service; its report link is off (browser.contentblocking.report.monitor.enabled)
+-send-brand-name                                    Discontinued Mozilla service, named only in old strings
+-relay-brand-name                                   Firefox Relay is a Mozilla service; hidden by prefs/nebbia.js (signon.firefoxRelay.feature, browser.promo.relay.enabled)
+-mozilla-vpn-brand-name                             Mozilla VPN is a Mozilla product; promotions off in prefs/nebbia.js (browser.vpn_promo.enabled)
+-fakespot-brand-full-name                           Fakespot is a Mozilla service; the shopping feature is gone upstream
+
+## Developer tools: they describe the Gecko platform and Mozilla's tooling.
+about-debugging-setup-usb-step-enable-debug-firefox2   Remote debugging targets Firefox for Android
+about-debugging-browser-version-too-old-fennec         Remote debugging targets Firefox for Android
+about-debugging-browser-version-too-recent             Remote debugging compares with the connected Firefox
+manifest-loaded-devtools-error                      DevTools error label
+jsonViewer.sizeProfilerButton                       Firefox Profiler is a Mozilla web service
+jsonViewer.sizeProfilerButtonDisabled               Firefox Profiler is a Mozilla web service
+snapshot.io.filter                                  DevTools memory snapshot file type
+responsive.remoteOnly                               DevTools message about the Gecko process model
+DrawWindowCanvasRenderingContext2DWarning           Web console deprecation warning
+
+## Features turned off by prefs/nebbia.js or patches/01xx: the strings stay
+## in the files, but nothing shows them.
+default-bookmarks-firefox-heading                   Unused: patches/0101-no-default-bookmarks.patch empties the default bookmarks
+default-bookmarks-firefox-customize                 Unused: patches/0101-no-default-bookmarks.patch empties the default bookmarks
+default-bookmarks-nightly-heading                   Unused: patches/0101-no-default-bookmarks.patch empties the default bookmarks
+default-bookmarks-nightly-blog                      Unused: patches/0101-no-default-bookmarks.patch empties the default bookmarks
+default-bookmarks-bugzilla                          Unused: patches/0101-no-default-bookmarks.patch empties the default bookmarks
+default-bookmarks-mdn                               Unused: patches/0101-no-default-bookmarks.patch empties the default bookmarks
+default-bookmarks-planet                            Unused: patches/0101-no-default-bookmarks.patch empties the default bookmarks
+mr2022-onboarding-gratitude-subtitle                Onboarding text; about:welcome is off in prefs/nebbia.js
+onboarding-gratitude-security-and-privacy-subtitle  Onboarding text; about:welcome is off in prefs/nebbia.js
+about-telemetry-firefox-data-doc                    about:telemetry documents Firefox data collection, which is off in Nebbia (kept for transparency)
+about-telemetry-telemetry-client-doc                about:telemetry documents Firefox data collection, which is off in Nebbia (kept for transparency)
+about-telemetry-telemetry-dashboard                 about:telemetry documents Firefox data collection, which is off in Nebbia (kept for transparency)
+addressbar-firefox-suggest-online                   Firefox Suggest is a Mozilla service; off without a region lookup (prefs/nebbia.js)
+sync-mobile-promo                                   Mozilla account and Sync are off in prefs/nebbia.js (identity.fxaccounts.enabled)
+
+## Windows installer (Phase 8).
+UN_SURVEY_CHECKBOX_LABEL                            [Phase 8] Mozilla uninstall survey, removed from the installer

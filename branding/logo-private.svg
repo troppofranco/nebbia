@@ -1,0 +1,27 @@
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<!-- Nebbia private browsing logo: the same fog at night, under a crescent moon. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="night" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#1E1A45"/>
+      <stop offset="0.55" stop-color="#3B2F7A"/>
+      <stop offset="1" stop-color="#7464B8"/>
+    </linearGradient>
+    <clipPath id="disc">
+      <circle cx="256" cy="256" r="240"/>
+    </clipPath>
+    <mask id="crescent">
+      <circle cx="322" cy="176" r="56" fill="#FFFFFF"/>
+      <circle cx="344" cy="158" r="48" fill="#000000"/>
+    </mask>
+  </defs>
+  <circle cx="256" cy="256" r="240" fill="url(#night)"/>
+  <g clip-path="url(#disc)" stroke-linecap="round" fill="none">
+    <circle cx="322" cy="176" r="56" fill="#F2EEFF" fill-opacity="0.9" stroke="none" mask="url(#crescent)"/>
+    <path d="M150 218 H340" stroke="#FFFFFF" stroke-opacity="0.88" stroke-width="44"/>
+    <path d="M112 290 H322" stroke="#FFFFFF" stroke-opacity="0.66" stroke-width="44"/>
+    <path d="M190 362 H392" stroke="#FFFFFF" stroke-opacity="0.5" stroke-width="44"/>
+  </g>
+</svg>

@@ -1,0 +1,87 @@
+# Branding
+
+Nebbia rinomina il browser senza toccare ciò che serve alla compatibilità.
+Tutto è stato verificato sul sorgente di Firefox 161.0.1.
+
+## Cosa cambia
+
+| Cosa | Valore | Dove |
+|---|---|---|
+| Nome mostrato | Nebbia | `branding/nebbia/configure.sh`, `brand.ftl`, `brand.properties` |
+| Nome del programma, binario, WM_CLASS | `Nebbia` / `nebbia` (`nebbia-default` nelle build di sviluppo: Gecko aggiunge il canale se non è `release`) | `--with-app-basename`, `--with-app-name` in `mozconfigs/common`; `moz_app_remotingname` in `toolkit/moz.configure` |
+| Vendor | Nebbia | `MOZ_APP_VENDOR` in `patches/0003-branding-app-vendor-ua.patch` |
+| Profilo (Linux) | `$XDG_CONFIG_HOME/nebbia/nebbia` (di solito `~/.config/nebbia/nebbia`) | vendor e nome dell'app; `MOZ_APP_PROFILE` resta vuoto, vedi sotto. Logica in `toolkit/xre/nsXREDirProvider.cpp` |
+| Icone, logo, wordmark | disegni originali | `branding/*.svg` |
+| URL "aggiornamenti manuali" | pagina Releases su GitHub | `branding/nebbia/pref/firefox-branding.js` |
+| Nomi delle funzioni locali | Screenshots, Translations, Suggestions, Home, Tab Overview, Labs | `patches/0001-branding-product-names.patch` |
+| "Firefox" scritto a mano | Nebbia (errori di rete) o Mozilla (programma "consigliati" di AMO) | `patches/0002-branding-hardcoded-strings.patch` |
+
+`MOZ_APP_VENDOR` e `MOZ_APP_UA_NAME` sono `project_flag`
+(`toolkit/moz.configure`): accettano solo valori impliciti dal
+`moz.configure` del progetto, quindi si impostano con una patch a
+`browser/moz.configure` e non dal mozconfig.
+
+`MOZ_APP_PROFILE` non va impostato: con un valore,
+`GetLegacyOrXDGHomePath` salta di proposito la cartella XDG, mette il
+profilo in `~/.nebbia` e a ogni avvio crea una cartella vuota `~/nebbia`
+(verificato sulla build del 9 dicembre 2026).
+
+## Cosa resta di proposito
+
+- **User agent**: `MOZ_APP_UA_NAME=Firefox` (`patches/0003-…`). Senza, lo UA diventerebbe
+  `Nebbia/161`: siti che fanno sniffing si romperebbero e gli utenti
+  sarebbero più riconoscibili (fingerprinting).
+- **`MOZ_APP_ID`** resta quello di Firefox: AMO e i manifest delle estensioni
+  lo usano per la compatibilità.
+- **Licenze e attribuzione**: `about:license`, gli header MPL e i riferimenti
+  a Mozilla come autore del codice restano, come richiede la MPL 2.0.
+- **Fatti su Mozilla**: le policy di addons.mozilla.org, l'archivio di
+  certificati radice di Mozilla, OpenH264. Vedi `branding/audit-allowlist.txt`.
+
+## Come è fatto
+
+Nel repository ci sono solo sorgenti vettoriali e testo:
+
+```
+branding/
+├── logo.svg               logo (sole pallido dietro la nebbia)
+├── logo-private.svg       variante per la navigazione anonima (luna)
+├── wordmark-source.svg    scritta "Nebbia" come testo (Inter Display SemiBold, OFL)
+├── wordmark.svg           la stessa, convertita in tracciati (generata)
+├── audit-allowlist.txt    eccezioni motivate per audit-branding
+└── nebbia/                file di testo della cartella di branding Gecko
+```
+
+`nb-tool apply` costruisce `engine/browser/branding/nebbia`:
+
+1. copia `browser/branding/unofficial` di Firefox come base, così esistono
+   tutti i file che la build si aspetta (icone Windows e macOS comprese,
+   che su Linux non si vedono e verranno sostituite nella Fase 8);
+2. sovrappone `branding/nebbia/`;
+3. copia logo e wordmark e genera tutti i PNG (16–384 px) con `resvg`;
+4. registra il risultato come commit "nb: branding", prima delle patch.
+
+Per rigenerare il wordmark dopo aver modificato la sorgente:
+
+```sh
+nb-tool branding outline branding/wordmark-source.svg branding/wordmark.svg \
+  --font /usr/share/fonts/inter/Inter.ttc
+```
+
+Per vedere i PNG senza toccare `engine/`: `nb-tool branding preview <cartella>`.
+
+## Audit
+
+`nb-tool audit-branding` legge le risorse localizzate della build
+(`dist/bin`: `.ftl`, `.properties`, `.dtd`) e fallisce se trova "Firefox" o
+"Mozilla" in un testo visibile che non è nell'allowlist. Ignora i commenti e
+i nomi di host (`mozilla.org`). Spegnere una funzione con una preferenza
+non cancella le sue stringhe dai file: quelle voci restano, con il motivo
+per cui non si vedono. Le voci marcate `[Phase N]` vanno riviste in quella
+fase; l'audit segnala le voci che non corrispondono più a niente.
+
+## Italiano
+
+`branding/nebbia/locales/it/` contiene già le stringhe di brand in italiano.
+L'interfaccia italiana completa richiede il repack con i pacchetti di
+traduzione di Mozilla (`firefox-l10n`), previsto nella Fase 3.
