@@ -26,6 +26,9 @@ __pycache__/
 *.pyc
 ";
 
+/// Subject of the commit `apply` makes for the generated branding.
+const BRANDING_SUBJECT: &str = "nb: branding (generated from branding/, prefs/ and addons.json)";
+
 pub fn fetch(project: &Project, force: bool) -> Result<()> {
     let up = &project.upstream;
     let engine = project.engine_dir();
@@ -132,7 +135,9 @@ fn is_valid_patch_name(name: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
-pub fn apply(project: &Project) -> Result<()> {
+/// `reject`: when a patch does not apply, apply the hunks that do and leave
+/// `.rej` files for the others (docs/rebase.md), instead of stopping clean.
+pub fn apply(project: &Project, reject: bool) -> Result<()> {
     let patches = list_patches(&project.patches_dir())?;
     // Download before touching engine/, so a network error leaves it as is.
     let addons = addons::fetch_all(project)?;
@@ -146,6 +151,7 @@ pub fn apply(project: &Project) -> Result<()> {
         &project.upstream.base_tag(),
         Some((&project.branding_dir(), &extras)),
         &patches,
+        reject,
     )?;
     eprintln!(
         "{applied} patch(es) applied on top of Firefox {}.",
@@ -163,6 +169,7 @@ fn apply_patches(
     base_tag: &str,
     branding: Option<(&Path, &branding::Extras)>,
     patches: &[PathBuf],
+    reject: bool,
 ) -> Result<usize> {
     let git = Git::open(engine)?;
     ensure!(
@@ -195,13 +202,7 @@ fn apply_patches(
             args.extend(chunk.iter().map(String::as_str));
             git.run(args)?;
         }
-        git.run([
-            "commit",
-            "-q",
-            "--no-verify",
-            "-m",
-            "nb: branding (generated from branding/, prefs/ and addons.json)",
-        ])?;
+        git.run(["commit", "-q", "--no-verify", "-m", BRANDING_SUBJECT])?;
     }
 
     for patch in patches {
@@ -218,14 +219,83 @@ fn apply_patches(
             "--whitespace=nowarn".as_ref(),
             patch.as_os_str(),
         ]) {
+            if !reject {
+                bail!(
+                    "patch {name} does not apply. engine/ is left with the patches before it.\n{e:#}\n\
+                     To fix it: `nb-tool reset --discard-changes && nb-tool apply --reject`."
+                );
+            }
+            // Fails when hunks are rejected; what matters is the tree it leaves.
+            let partial = git.run([
+                "apply".as_ref(),
+                "--reject".as_ref(),
+                "--whitespace=nowarn".as_ref(),
+                patch.as_os_str(),
+            ]);
             bail!(
-                "patch {name} does not apply. engine/ is left with the patches before it.\n{e:#}"
+                "patch {name} does not apply cleanly: the hunks that apply are in engine/, \
+                 the others are in the *.rej files next to their targets.\n{}\n\
+                 Port them by hand, delete the .rej files, then `nb-tool refresh {name}`.",
+                partial.err().map(|e| format!("{e:#}")).unwrap_or_default()
             );
         }
         git.run(["commit", "-q", "--no-verify", "-m", &name])
             .with_context(|| format!("committing {name} (is the patch empty?)"))?;
     }
     Ok(patches.len())
+}
+
+/// Rewrites `patches/<name>` from the uncommitted changes of `engine/`, after
+/// a conflict was resolved by hand: keeps the patch's header, replaces its
+/// diff. `engine/` must be at the patch before it.
+pub fn refresh(project: &Project, name: &str) -> Result<()> {
+    let patches = list_patches(&project.patches_dir())?;
+    let path = refresh_patch(&project.engine_dir(), &patches, name)?;
+    eprintln!(
+        "{} rewritten. Next: `nb-tool reset --discard-changes && nb-tool apply`.",
+        path.display()
+    );
+    Ok(())
+}
+
+fn refresh_patch(engine: &Path, patches: &[PathBuf], name: &str) -> Result<PathBuf> {
+    let index = patches
+        .iter()
+        .position(|p| p.file_name().is_some_and(|n| n == name))
+        .with_context(|| format!("no patch named {name} in patches/"))?;
+    let git = Git::open(engine)?;
+    let head = git.run(["log", "-1", "--format=%s"])?;
+    let expected = match index.checked_sub(1) {
+        Some(i) => patches[i]
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+        None => BRANDING_SUBJECT.to_owned(),
+    };
+    ensure!(
+        head.trim() == expected,
+        "engine/ is at {:?}, but {name} goes on top of {expected:?}",
+        head.trim()
+    );
+    let leftovers: Vec<String> = git
+        .run(["ls-files", "--others", "--exclude-standard"])?
+        .lines()
+        .filter(|f| f.ends_with(".rej") || f.ends_with(".orig"))
+        .map(str::to_owned)
+        .collect();
+    ensure!(
+        leftovers.is_empty(),
+        "resolve and delete these first: {}",
+        leftovers.join(", ")
+    );
+    git.run(["add", "--all"])?;
+    let diff = git.run(["diff", "--cached"])?;
+    ensure!(!diff.trim().is_empty(), "engine/ has no changes for {name}");
+    let path = &patches[index];
+    let old = fs::read_to_string(path)?;
+    let header = old.find("diff --git").map_or("", |at| &old[..at]);
+    fs::write(path, format!("{header}{diff}"))?;
+    Ok(path.clone())
 }
 
 pub fn reset(project: &Project, discard_changes: bool) -> Result<()> {
@@ -266,10 +336,8 @@ pub fn status(project: &Project) -> Result<()> {
     }
     let applied = git.subjects_since(&base)?;
     let available = list_patches(&project.patches_dir())?.len();
-    println!(
-        "engine:   {} of {available} patch(es) applied",
-        applied.len()
-    );
+    let patches = applied.iter().filter(|s| *s != BRANDING_SUBJECT).count();
+    println!("engine:   {patches} of {available} patch(es) applied");
     for subject in applied {
         println!("          {subject}");
     }
@@ -353,7 +421,7 @@ diff --git a/hello.txt b/hello.txt
     fn applies_and_reapplies() {
         let (_dir, engine, patches) = engine_with_patches(&[("0001-greet.patch", GOOD)]);
         assert_eq!(
-            apply_patches(&engine, "upstream-1.0", None, &patches).unwrap(),
+            apply_patches(&engine, "upstream-1.0", None, &patches, false).unwrap(),
             1
         );
         assert_eq!(
@@ -362,7 +430,7 @@ diff --git a/hello.txt b/hello.txt
         );
         // Running it again starts from the base, so it is idempotent.
         assert_eq!(
-            apply_patches(&engine, "upstream-1.0", None, &patches).unwrap(),
+            apply_patches(&engine, "upstream-1.0", None, &patches, false).unwrap(),
             1
         );
         let git = Git::open(&engine).unwrap();
@@ -378,7 +446,7 @@ diff --git a/hello.txt b/hello.txt
             engine_with_patches(&[("0001-greet.patch", GOOD), ("0002-broken.patch", CONFLICT)]);
         let err = format!(
             "{:#}",
-            apply_patches(&engine, "upstream-1.0", None, &patches).unwrap_err()
+            apply_patches(&engine, "upstream-1.0", None, &patches, false).unwrap_err()
         );
         assert!(err.contains("0002-broken.patch"), "{err}");
         assert!(err.contains("hello.txt"), "{err}");
@@ -392,10 +460,50 @@ diff --git a/hello.txt b/hello.txt
     }
 
     #[test]
+    fn rejects_then_refreshes() {
+        let partly = format!(
+            "Why this patch exists.\n\n{CONFLICT}\
+diff --git a/new.txt b/new.txt
+new file mode 100644
+--- /dev/null
++++ b/new.txt
+@@ -0,0 +1 @@
++new
+"
+        );
+        let (_dir, engine, patches) =
+            engine_with_patches(&[("0001-greet.patch", GOOD), ("0002-broken.patch", &partly)]);
+        assert!(apply_patches(&engine, "upstream-1.0", None, &patches, true).is_err());
+        assert_eq!(fs::read_to_string(engine.join("new.txt")).unwrap(), "new\n");
+        assert!(engine.join("hello.txt.rej").is_file());
+        // Not while a .rej is left.
+        assert!(refresh_patch(&engine, &patches, "0002-broken.patch").is_err());
+        fs::remove_file(engine.join("hello.txt.rej")).unwrap();
+        fs::write(engine.join("hello.txt"), "hello nb, ported\n").unwrap();
+        refresh_patch(&engine, &patches, "0002-broken.patch").unwrap();
+        let text = fs::read_to_string(&patches[1]).unwrap();
+        assert!(
+            text.starts_with("Why this patch exists.\n\ndiff --git"),
+            "{text}"
+        );
+        assert!(text.contains("+hello nb, ported") && text.contains("+new"));
+        // The refreshed series applies.
+        let git = Git::open(&engine).unwrap();
+        git.run(["reset", "-q", "--hard"]).unwrap();
+        git.run(["clean", "-q", "-fd"]).unwrap();
+        assert_eq!(
+            apply_patches(&engine, "upstream-1.0", None, &patches, false).unwrap(),
+            2
+        );
+        // refresh needs engine/ at the patch before.
+        assert!(refresh_patch(&engine, &patches, "0002-broken.patch").is_err());
+    }
+
+    #[test]
     fn refuses_to_drop_local_changes() {
         let (_dir, engine, patches) = engine_with_patches(&[("0001-greet.patch", GOOD)]);
         fs::write(engine.join("hello.txt"), "local edit\n").unwrap();
-        assert!(apply_patches(&engine, "upstream-1.0", None, &patches).is_err());
+        assert!(apply_patches(&engine, "upstream-1.0", None, &patches, false).is_err());
         assert_eq!(
             fs::read_to_string(engine.join("hello.txt")).unwrap(),
             "local edit\n"

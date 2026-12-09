@@ -34,7 +34,7 @@ upstream-161.0.1  ← tag: tarball Mozilla così com'è, verificato via SHA-256
 
 Così `nb-tool apply` riparte sempre dal tag e riapplica tutto, e una patch che
 non si applica viene indicata per nome con i file in conflitto. Lo stesso
-schema regge il `rebase` su una nuova versione (Fase 9).
+schema regge il passaggio a una nuova versione ([rebase.md](rebase.md)).
 
 ## nb-tool
 
@@ -43,7 +43,9 @@ CLI in Rust (`crates/tool`). Comandi disponibili dalla Fase 0:
 | Comando | Cosa fa |
 |---|---|
 | `fetch [--force]` | Scarica il tarball pinnato, verifica lo SHA-256, lo estrae in `engine/`, crea commit e tag di base. Riusa la copia in `.cache/` se l'hash coincide. |
-| `apply` | Scarica (o riusa dalla cache) le estensioni di `addons.json` verificandone lo SHA-256, riporta `engine/` al tag di base, installa branding, preferenze ed estensioni (un commit) e applica `patches/`. Si rifiuta se ci sono modifiche non salvate o commit non fatti da nb-tool. |
+| `apply [--reject]` | Scarica (o riusa dalla cache) le estensioni di `addons.json` verificandone lo SHA-256, riporta `engine/` al tag di base, installa branding, preferenze ed estensioni (un commit) e applica `patches/`. Si rifiuta se ci sono modifiche non salvate o commit non fatti da nb-tool. |
+| `refresh <patch>` | Riscrive una patch dalle modifiche di `engine/` dopo un conflitto risolto a mano ([rebase.md](rebase.md)). |
+| `rebase [--version V] [--check] [--apply]` | Passa a una nuova release di Firefox verificando `SHA256SUMS` firmato con la chiave fissata ([rebase.md](rebase.md)). |
 | `reset [--discard-changes]` | Riporta `engine/` al sorgente originale (l'objdir resta). |
 | `status` | Versione tracciata e patch applicate. |
 | `build`, `run` | `mach build` / `mach run` con `MOZCONFIG=mozconfigs/<nome>`. |
@@ -56,8 +58,9 @@ CLI in Rust (`crates/tool`). Comandi disponibili dalla Fase 0:
 
 Scelte di sicurezza:
 
-- download solo HTTPS, solo da `archive.mozilla.org` (sorgente) e
-  `addons.mozilla.org` (estensioni firmate); i redirect sono seguiti
+- download solo HTTPS, solo da `archive.mozilla.org` (sorgente e
+  `SHA256SUMS` firmati), `addons.mozilla.org` (estensioni firmate) e
+  `product-details.mozilla.org` (numero dell'ultima release, per `rebase`); i redirect sono seguiti
   a mano e ogni hop è ricontrollato contro l'allowlist;
 - l'hash è calcolato durante il download e il file viene scartato se non
   coincide; un download troncato è un errore;

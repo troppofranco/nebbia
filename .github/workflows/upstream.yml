@@ -1,0 +1,39 @@
+# Every day: is there a Firefox release newer than upstream.json? If so,
+# open an issue (once per version), so the rebase starts within days of the
+# release (docs/rebase.md). The rebase itself is done by a maintainer.
+name: upstream
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: nb-tool
+        run: cargo build --release --locked -p nb-tool
+      - name: Check
+        id: check
+        run: |
+          set +e; V=$(./target/release/nb-tool rebase --check); code=$?; set -e
+          if [ "$code" = 10 ]; then echo "version=$V" >> "$GITHUB_OUTPUT"; elif [ "$code" != 0 ]; then exit "$code"; fi
+      - name: Open an issue
+        if: steps.check.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          T="Firefox $VERSION is out"
+          if [ -z "$(gh issue list --state open --search "\"$T\" in:title" --json number --jq '.[].number')" ]; then
+            gh issue create --title "$T" --body "Rebase with \`nb-tool rebase --version $VERSION\` (docs/rebase.md)."
+          fi

@@ -156,14 +156,23 @@ pub fn read_manifest(branding: &Path) -> Result<Vec<Entry>> {
 /// Writes the replacements into `engine` and returns the paths it changed
 /// (relative to `engine`).
 pub fn install(branding: &Path, engine: &Path) -> Result<Vec<String>> {
+    let entries = read_manifest(branding)?;
+    // All at once, so a new Firefox version is one round of edits.
+    let missing: Vec<&str> = entries
+        .iter()
+        .filter(|e| !engine.join(&e.target).is_file())
+        .map(|e| e.target.as_str())
+        .collect();
+    ensure!(
+        missing.is_empty(),
+        "{} file(s) of branding/{MANIFEST} not found in engine/ (upstream moved or removed them): \
+         update the manifest, then run `nb-tool audit-branding` to find where they went:\n  {}",
+        missing.len(),
+        missing.join("\n  ")
+    );
     let mut changed = Vec::new();
-    for entry in read_manifest(branding)? {
+    for entry in entries {
         let target = engine.join(&entry.target);
-        ensure!(
-            target.is_file(),
-            "{} not found in engine/: upstream moved or removed it, update branding/{MANIFEST}",
-            entry.target
-        );
         let data = match &entry.source {
             Source::Keep(_) => continue,
             Source::Engine(path) => {

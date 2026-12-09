@@ -16,5 +16,6 @@ Regole:
   interfaccia, temi e mod, `07xx` aggiornamenti.
 
 Per creare una patch, modifica `engine/` e lancia
-`git -C engine diff > patches/NNNN-nome.patch`. Il comando `nb-tool export`
-arriverà nelle fasi successive.
+`git -C engine diff > patches/NNNN-nome.patch` (con `git add -N` per i file
+nuovi), poi scrivi l'intestazione. Per aggiornarne una dopo un conflitto:
+`nb-tool apply --reject` e `nb-tool refresh` ([docs/rebase.md](../docs/rebase.md)).

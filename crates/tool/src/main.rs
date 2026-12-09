@@ -20,6 +20,7 @@ mod netaudit;
 mod package;
 mod prefs;
 mod project;
+mod rebase;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -46,7 +47,32 @@ enum Cmd {
         force: bool,
     },
     /// Reset engine/ to the upstream source and apply patches/ in order.
-    Apply,
+    Apply {
+        /// If a patch does not apply, apply the hunks that do and leave
+        /// .rej files for the rest (docs/rebase.md).
+        #[arg(long)]
+        reject: bool,
+    },
+    /// Rewrite a patch from engine/'s uncommitted changes, after a conflict
+    /// was resolved by hand (keeps its header).
+    Refresh {
+        /// File name in patches/, e.g. 0201-ui-layout-stylesheet.patch.
+        patch: String,
+    },
+    /// Move upstream.json to a newer Firefox release, verifying Mozilla's
+    /// signed SHA256SUMS with the pinned key (docs/rebase.md).
+    Rebase {
+        /// Version to move to (default: the latest stable release).
+        #[arg(long)]
+        version: Option<String>,
+        /// Only say whether a newer release exists (exit code 10 if so).
+        #[arg(long)]
+        check: bool,
+        /// Then fetch it (deleting engine/, objdir included) and apply the
+        /// patches.
+        #[arg(long, conflicts_with = "check")]
+        apply: bool,
+    },
     /// Reset engine/ to the pristine upstream source.
     Reset {
         /// Drop uncommitted changes and commits not made by nb-tool.
@@ -194,7 +220,48 @@ fn run(cli: Cli) -> Result<()> {
     let project = Project::discover(&std::env::current_dir()?)?;
     match cli.command {
         Cmd::Fetch { force } => engine::fetch(&project, force),
-        Cmd::Apply => engine::apply(&project),
+        Cmd::Apply { reject } => engine::apply(&project, reject),
+        Cmd::Refresh { patch } => engine::refresh(&project, &patch),
+        Cmd::Rebase {
+            version,
+            check,
+            apply,
+        } => match rebase::run(&project, version, check)? {
+            rebase::Outcome::Verified => Ok(()),
+            rebase::Outcome::UpToDate => {
+                eprintln!(
+                    "Firefox {} is the latest stable release.",
+                    project.upstream.version
+                );
+                Ok(())
+            }
+            rebase::Outcome::Available(v) => {
+                println!("{v}");
+                eprintln!(
+                    "Firefox {v} is out (Nebbia is on {}).",
+                    project.upstream.version
+                );
+                std::process::exit(10);
+            }
+            rebase::Outcome::Updated(v) => {
+                eprintln!("upstream.json and docs/building.md now point at Firefox {v}.");
+                if !apply {
+                    eprintln!(
+                        "Next: `nb-tool fetch --force && nb-tool apply`, then check-prefs, \
+                         audit-branding and a build (docs/rebase.md)."
+                    );
+                    return Ok(());
+                }
+                let project = Project::discover(&project.root)?;
+                engine::fetch(&project, true)?;
+                engine::apply(&project, false)?;
+                prefs::run(&project.prefs_file(), &project.engine_dir())?;
+                let images = assets::audit(&project.branding_dir(), &project.engine_dir())?;
+                anyhow::ensure!(images == 0, "branding images to check after the rebase");
+                eprintln!("Firefox {v}: patches apply, prefs exist, images checked. Next: build.");
+                Ok(())
+            }
+        },
         Cmd::Reset { discard_changes } => engine::reset(&project, discard_changes),
         Cmd::Status => engine::status(&project),
         Cmd::Build { opts } => opts.run(&project, Some("build")),

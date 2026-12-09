@@ -42,8 +42,9 @@ di `linux-dev`. Il pacchetto finisce in `dist/` e va firmato a parte:
 ## Verifica del sorgente upstream
 
 `upstream.json` fissa lo SHA-256 del tarball. `nb-tool fetch` rifiuta qualsiasi
-file con hash diverso. L'hash fissato è stato ricavato così, a ogni cambio di
-versione (in Fase 9 lo farà `nb-tool rebase`):
+file con hash diverso. A ogni cambio di versione `nb-tool rebase` ricava l'hash
+e aggiunge una riga al registro qui sotto ([rebase.md](rebase.md)); fa
+automaticamente quello che per la 161.0.1 è stato fatto a mano:
 
 1. scaricare `SHA256SUMS`, `SHA256SUMS.asc` e `KEY` da
    `https://archive.mozilla.org/pub/firefox/releases/<versione>/`;
