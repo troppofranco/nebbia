@@ -14,10 +14,10 @@ The level is derived from those prefs rather than stored, so it cannot
 drift from them. Texts in nebbia.ftl. See docs/fingerprinting.md.
 
 diff --git a/browser/components/preferences/config/privacy.mjs b/browser/components/preferences/config/privacy.mjs
-index 67330d1e6f..e8e3a55a1d 100644
+index 5ce8baf349..09477cdb46 100644
 --- a/browser/components/preferences/config/privacy.mjs
 +++ b/browser/components/preferences/config/privacy.mjs
-@@ -4412,3 +4412,76 @@ SettingGroupManager.registerGroups({
+@@ -4316,3 +4316,76 @@ SettingGroupManager.registerGroups({
      ],
    },
  });
@@ -95,17 +95,17 @@ index 67330d1e6f..e8e3a55a1d 100644
 +  },
 +});
 diff --git a/browser/components/preferences/preferences.js b/browser/components/preferences/preferences.js
-index 7fb76f26ca..08ffad97b4 100644
+index 2d5bd9a5ae..2a33d45612 100644
 --- a/browser/components/preferences/preferences.js
 +++ b/browser/components/preferences/preferences.js
-@@ -448,6 +448,7 @@ const CONFIG_PANES = Object.freeze({
+@@ -446,6 +446,7 @@ const CONFIG_PANES = Object.freeze({
        "securityPrivacyStatus",
        "securityPrivacyWarnings",
        "etpStatus",
 +      "nebbiaFingerprinting",
        "ipprotection",
-       "cookiesAndSiteData2",
-       "history2",
+       "cookiesAndSiteData",
+       "history",
 diff --git a/browser/locales/en-US/browser/preferences/nebbia.ftl b/browser/locales/en-US/browser/preferences/nebbia.ftl
 index 50a8badf50..4790dde1f3 100644
 --- a/browser/locales/en-US/browser/preferences/nebbia.ftl

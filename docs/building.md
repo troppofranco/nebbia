@@ -61,3 +61,4 @@ Registro:
 | Versione | Data | Firma | Sottochiave |
 |---|---|---|---|
 | 161.0.1 | 2026-12-07 | GOODSIG, primaria `14F2…0353` | `827E 6586 0867 9618 CD34 9F93 678E 455D 7676 7AA3` (2026-08-06 → 2028-08-05) |
+| 162.0 | 2026-12-02 | GOODSIG, primaria `14F2…0353` | `827E 6586 0867 9618 CD34 9F93 678E 455D 7676 7AA3` |

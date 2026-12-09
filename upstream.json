@@ -1,9 +1,9 @@
 {
   "product": "firefox",
-  "version": "161.0.1",
+  "release_key_fingerprint": "14F26682D0916CDD81E37B6D61B7B526D98F0353",
   "source": {
-    "url": "https://archive.mozilla.org/pub/firefox/releases/161.0.1/source/firefox-161.0.1.source.tar.xz",
-    "sha256": "6b87d451c34a5d9887ba8943fd422b41178c0ec8e7fe5e06e96a9d7689947967"
+    "sha256": "a153aa09209517df35a7adf2c74a2b91d10f0a7f39603387e6cd926c3074d635",
+    "url": "https://archive.mozilla.org/pub/firefox/releases/162.0/source/firefox-162.0.source.tar.xz"
   },
-  "release_key_fingerprint": "14F26682D0916CDD81E37B6D61B7B526D98F0353"
+  "version": "162.0"
 }

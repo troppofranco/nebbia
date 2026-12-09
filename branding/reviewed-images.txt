@@ -11,8 +11,8 @@ c812fb332d8706aa  browser/components/aboutwelcome/assets/heart.webp
 037c34fb976e341b  browser/components/aboutwelcome/assets/mobile-download-qr-existing-user.svg
 2c8e4a27b2c3652e  browser/components/aboutwelcome/assets/pic-cursor.svg
 591049657123df3e  browser/components/aboutwelcome/assets/pic-shield.svg
-3b6a47256cae563d  browser/components/aiwindow/ui/assets/smart-window-promo-default.svg
-395771457101b456  browser/components/aiwindow/ui/assets/smart-window.svg
+53c70a30f03f701d  browser/components/aiwindow/ui/content/assets/model-choice-auto.svg
+395771457101b456  browser/components/aiwindow/ui/content/assets/smart-window.svg
 36c5c93042cb6f0e  browser/components/asrouter/content/assets/desktop-to-mobile-eu-QR.svg
 ed16db94b67c33f5  browser/components/asrouter/content/assets/desktop-to-mobile-non-eu-QR.svg
 dc1d63729907ee40  browser/components/asrouter/content/assets/hnt-center-animated-no-loop.svg
@@ -32,9 +32,11 @@ ad1bba74bbce6787  browser/components/asrouter/content/assets/tabgroups/vert-stat
 0b33e5f2fb0cff6e  browser/components/ipprotection/assets/cfr-vpn-bandwith-reset-dark.svg
 42579c46f92c6bf0  browser/components/ipprotection/assets/cfr-vpn-bandwith-reset-light.svg
 8fb8cd626d14d6c2  browser/components/ipprotection/assets/ipprotection-unauthenticated.svg
+3a99368e47b6da88  browser/components/ipprotection/assets/location-pin.svg
 0d230a330f199140  browser/components/ipprotection/assets/vpn-website-rules-settings-empty-state.svg
 a03b061b96110c23  browser/components/messagepreview/limelight.svg
 9c005ec92089021e  browser/components/migration/content/brands/360.png
+1ab738bb9eb22b6a  browser/components/migration/content/brands/arc.png
 9e9d0fafd3ff8ca5  browser/components/migration/content/brands/brave.png
 a6b95476853c531d  browser/components/migration/content/brands/canary.png
 f28acfcaaac5a5c1  browser/components/migration/content/brands/chrome.png
@@ -45,6 +47,7 @@ dc36306340dca6ef  browser/components/migration/content/brands/opera.png
 202588d1e59b007e  browser/components/migration/content/brands/operagx.png
 dbba2e03f0a3a0e6  browser/components/migration/content/brands/safari.png
 3e32523062674647  browser/components/migration/content/brands/vivaldi.png
+6fb288657249d4d0  browser/components/nimbus/shared/heartbeat-icon.svg
 f7256a0d2e2443b9  browser/components/preferences/etp-advanced-banner.svg
 9cd389e46280fc0e  browser/components/preferences/etp-toggle-promo.svg
 174f4ca11ef22170  browser/components/preferences/spell-check-promo.svg
@@ -96,9 +99,8 @@ b46b6a3fda4af228  browser/extensions/formautofill/content/third-party/cc-logo-ma
 72aa52e19e090f88  browser/extensions/newtab/data/content/assets/lists-empty-state-dark.svg
 20560b3b33ee95ad  browser/extensions/newtab/data/content/assets/lists-empty-state-light.svg
 8a7c15abe6d66b2e  browser/extensions/newtab/data/content/assets/pocket-swoosh.svg
-f1767bd1ef4a31e7  browser/extensions/newtab/data/content/assets/spaces-preview-activity.png
-0d45b707d41edb6d  browser/extensions/newtab/data/content/assets/spaces-preview-stories.png
-be76defeecab1a5e  browser/extensions/newtab/data/content/assets/spaces-preview-widgets.png
+897a95f9f5d8eb46  browser/extensions/newtab/data/content/assets/spaces-preview-stories.png
+06ccb9db6d78079d  browser/extensions/newtab/data/content/assets/spaces-preview-widgets.png
 460315e95ddc83ea  browser/extensions/newtab/data/content/assets/wallpaper-landscape-planet.svg
 b7c8d27d8e716bc6  browser/extensions/newtab/data/content/assets/wallpapers/dark-landscape.avif
 d06ce6d13179543b  browser/extensions/newtab/data/content/assets/wallpapers/dark-mountain.avif
@@ -124,7 +126,6 @@ db29405d6eee4fee  browser/themes/linux/pageInfo.png
 c72c3813c575c657  browser/themes/shared/downloads/notification-finish-animation.svg
 cfef77b4ad1f42b5  browser/themes/shared/downloads/notification-start-animation.svg
 49d8149145ca8d4b  browser/themes/shared/fxa/send-to-device.svg
-96d30add65e787b5  browser/themes/shared/fxa/sync-devices.svg
 ef598697870f50a1  browser/themes/shared/fxa/sync-illustration-issue.svg
 f3717191a9d173cd  browser/themes/shared/fxa/sync-illustration.svg
 a7f7fdf5bbcd2c10  browser/themes/shared/fxa/sync-promo-bookmarks.svg
@@ -140,7 +141,6 @@ cdb131d790ef53f1  browser/themes/shared/icons/smart-window-simplified.svg
 04016dc09a05cc48  browser/themes/shared/illustrations/yelpRealtime-opt-in.svg
 cbda5e1c39fd28d5  browser/themes/shared/panic-panel/header@2x.png
 1ef64529307c0490  browser/themes/shared/places/folder-smart.svg
-ba58416a79755401  browser/themes/shared/preferences/relay-logo.svg
 c909d319bd1b6b97  browser/themes/shared/profiler-popup-backdrop.png
 57bf3a7af1720eea  browser/themes/shared/tabbrowser/connecting.png
 ba4cd779aa692488  browser/themes/shared/tabbrowser/connecting@2x.png
@@ -174,7 +174,6 @@ f9cd05cb30aa5da1  browser/themes/shared/weather/snow.svg
 29f1fe2cb5181152  browser/tools/mozscreenshots/mozscreenshots/extension/lib/robot.png
 1a0a4618497c970f  browser/tools/mozscreenshots/mozscreenshots/extension/lib/robot_uncropped.png
 07bf01fc6af48a8b  toolkit/components/aboutconfig/content/background.svg
-6fb288657249d4d0  toolkit/components/normandy/skin/shared/heartbeat-icon.svg
 5d19067a6b51e5bc  toolkit/components/pdfjs/content/web/images/altText_disclaimer.svg
 c6252b0edcb68dac  toolkit/components/pdfjs/content/web/images/cursor-editorTextHighlight.svg
 db75c1ccbc191b4a  toolkit/mozapps/extensions/default-theme/preview-nova.svg

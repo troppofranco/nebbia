@@ -12,6 +12,7 @@
 
 browser/base/content/kit-signed-out.svg  assets/illustration.svg
 browser/base/content/logos/firefox-enterprise.svg  logo.svg
+browser/base/content/logos/firefox.svg  logo.svg
 browser/base/content/logos/share-firefox.svg  assets/glyph.svg
 browser/components/aboutwelcome/assets/br-amo-fox-paint.svg  assets/illustration.svg
 browser/components/aboutwelcome/assets/br-backup-fox-in-box.svg  assets/illustration.svg
@@ -28,7 +29,7 @@ browser/components/aboutwelcome/assets/fox-doodle-tail.png  assets/illustration.
 browser/components/aboutwelcome/assets/fox-doodle-waving-static.png  assets/illustration.svg  157x125
 browser/components/aboutwelcome/assets/kit-sit-look-up.svg  assets/illustration.svg
 browser/components/aboutwelcome/assets/mr-kit-smart-window.svg  assets/illustration.svg
-browser/components/aiwindow/ui/assets/kit-meditating.svg  assets/illustration.svg
+browser/components/aiwindow/ui/content/assets/kit-meditating.svg  assets/illustration.svg
 browser/components/asrouter/content/assets/fox-with-box-on-cloud.svg  assets/illustration.svg
 browser/components/asrouter/content/assets/fox-with-checkmark.svg  assets/illustration.svg
 browser/components/asrouter/content/assets/fox-with-devices.svg  assets/illustration.svg
@@ -81,7 +82,6 @@ browser/themes/shared/fxa/avatar-fox.svg  engine:browser/themes/shared/fxa/avata
 browser/themes/shared/icons/firefox-view.svg  keep  generic tab-list icon; only the file name says firefox
 browser/themes/shared/icons/window-firefox.svg  assets/glyph.svg
 browser/themes/shared/preferences/fox-ai.svg  assets/blank.svg
-browser/themes/shared/preferences/mdn-logo.svg  engine:toolkit/themes/shared/icons/info.svg
 browser/themes/shared/preferences/mozilla-16.svg  assets/glyph.svg
 browser/themes/shared/preferences/mozilla-logo.svg  engine:browser/themes/shared/fxa/avatar.svg
 browser/themes/shared/privatebrowsing/fox-tail.svg  assets/blank.svg
@@ -114,11 +114,12 @@ browser/base/content/logos/vpn-promo-logo.svg  assets/blank.svg
 browser/components/aboutwelcome/assets/mr-rtamo-background-image.svg  assets/illustration.svg
 browser/components/aboutwelcome/assets/person-typing.svg  assets/illustration.svg
 browser/components/aboutwelcome/assets/splash-logo.svg  logo.svg
-browser/components/aiwindow/ui/assets/agent-watch-empty.svg  assets/illustration.svg
-browser/components/aiwindow/ui/assets/agent-watch-kit.svg  assets/illustration.svg
-browser/components/aiwindow/ui/assets/aitab-error-kit.svg  assets/illustration.svg
-browser/components/aiwindow/ui/assets/kit.svg  assets/illustration.svg
-browser/components/aiwindow/ui/assets/set-default-onboarding.svg  assets/illustration.svg
+browser/components/aiwindow/ui/content/assets/agent-watch-empty.svg  assets/illustration.svg
+browser/components/aiwindow/ui/content/assets/agent-watch-kit.svg  assets/illustration.svg
+browser/components/aiwindow/ui/content/assets/aitab-error-kit.svg  assets/illustration.svg
+browser/components/aiwindow/ui/content/assets/kit.svg  assets/illustration.svg
+browser/components/aiwindow/ui/content/assets/smart-window-promo-default.svg  assets/illustration.svg
+browser/components/aiwindow/ui/content/assets/set-default-onboarding.svg  assets/illustration.svg
 browser/components/asrouter/content/assets/desktop-to-mobile-banner.svg  assets/blank.svg
 browser/components/asrouter/content/assets/glyph-mail-mask-16.svg  assets/blank.svg
 browser/components/asrouter/content/assets/hero-relay-email-masks.svg  assets/blank.svg
@@ -147,7 +148,6 @@ browser/themes/shared/identity-block/trustpanel-graphic-disabled.svg  assets/ill
 browser/themes/shared/identity-block/trustpanel-graphic-enabled.svg  assets/illustration.svg
 browser/themes/shared/identity-block/trustpanel-graphic-warning.svg  assets/illustration.svg
 browser/themes/shared/illustrations/tab-groups.svg  assets/illustration.svg
-browser/themes/shared/preferences/monitor-logo.svg  assets/blank.svg
 browser/themes/shared/preferences/thunderbird-color-16.svg  assets/blank.svg
 toolkit/mozapps/defaultagent/assets/default-browser-notification-privacy-image.svg  assets/illustration.svg
 toolkit/themes/shared/extensions/line.svg  logo.svg

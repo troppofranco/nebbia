@@ -23,10 +23,10 @@ the switch. Strings are in browser/preferences/nebbia.ftl.
 Chrome JS and Fluent only.
 
 diff --git a/browser/components/preferences/config/account-sync.mjs b/browser/components/preferences/config/account-sync.mjs
-index ba733ba019..acc68f5c34 100644
+index 95f4fc4cab..302393ada2 100644
 --- a/browser/components/preferences/config/account-sync.mjs
 +++ b/browser/components/preferences/config/account-sync.mjs
-@@ -853,7 +853,7 @@ SettingGroupManager.registerGroups({
+@@ -885,7 +885,7 @@ SettingGroupManager.registerGroups({
        {
          id: "fxaAccountDisabled",
          control: "moz-fieldset",
@@ -36,10 +36,10 @@ index ba733ba019..acc68f5c34 100644
          supportPage: "managed-browser-firefox",
          headingLevel: 2,
 diff --git a/browser/components/preferences/config/privacy.mjs b/browser/components/preferences/config/privacy.mjs
-index bdcbd11cd7..8e07ffacee 100644
+index 3cbbc8b989..738f865352 100644
 --- a/browser/components/preferences/config/privacy.mjs
 +++ b/browser/components/preferences/config/privacy.mjs
-@@ -4365,3 +4365,68 @@ Preferences.addSetting({
+@@ -4269,3 +4269,68 @@ Preferences.addSetting({
      Glean.privacyUiFppClick.menu.record({ value });
    },
  });
@@ -109,22 +109,22 @@ index bdcbd11cd7..8e07ffacee 100644
 +  },
 +});
 diff --git a/browser/components/preferences/preferences.js b/browser/components/preferences/preferences.js
-index df1663c5a7..7fb76f26ca 100644
+index 3d1fb3e7de..2d5bd9a5ae 100644
 --- a/browser/components/preferences/preferences.js
 +++ b/browser/components/preferences/preferences.js
-@@ -453,6 +453,7 @@ const CONFIG_PANES = Object.freeze({
-       "history2",
-       "nonTechnicalPrivacy2",
+@@ -451,6 +451,7 @@ const CONFIG_PANES = Object.freeze({
+       "history",
+       "nonTechnicalPrivacy",
        "dnsOverHttps",
 +      "nebbiaConnections",
        "connectionLink",
      ],
      module: "chrome://browser/content/preferences/config/privacy.mjs",
 diff --git a/browser/components/preferences/preferences.xhtml b/browser/components/preferences/preferences.xhtml
-index a91a2b0efd..1b5e6135d0 100644
+index 981ba10757..dfc5df83c7 100644
 --- a/browser/components/preferences/preferences.xhtml
 +++ b/browser/components/preferences/preferences.xhtml
-@@ -45,6 +45,7 @@
+@@ -35,6 +35,7 @@
      <!-- Used by fontbuilder.js -->
    <link rel="localization" href="browser/preferences/fonts.ftl"/>
    <link rel="localization" href="browser/preferences/moreFromMozilla.ftl"/>
