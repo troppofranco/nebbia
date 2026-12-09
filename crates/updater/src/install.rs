@@ -13,7 +13,7 @@
 use std::fs;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use anyhow::{Context, Result, bail, ensure};
 use tar::{Archive, EntryType};
@@ -62,7 +62,7 @@ pub fn running_from(install: &Path) -> Result<Vec<u32>> {
 /// any more (content processes outlive the parent by a moment).
 #[cfg(target_os = "linux")]
 pub fn wait_until_closed(install: &Path, pid: u32, timeout: Duration) -> Result<()> {
-    let start = Instant::now();
+    let start = std::time::Instant::now();
     let proc_dir = PathBuf::from(format!("/proc/{pid}"));
     while proc_dir.exists() || !running_from(install)?.is_empty() {
         ensure!(
@@ -73,6 +73,12 @@ pub fn wait_until_closed(install: &Path, pid: u32, timeout: Duration) -> Result<
         std::thread::sleep(Duration::from_millis(250));
     }
     Ok(())
+}
+
+/// Windows and macOS packages do not exist yet (docs/platforms.md).
+#[cfg(not(target_os = "linux"))]
+pub fn wait_until_closed(_install: &Path, _pid: u32, _timeout: Duration) -> Result<()> {
+    bail!("--wait-pid is only supported on Linux for now")
 }
 
 /// Starts Nebbia from `install` with `profile`, detached from this process.
@@ -91,6 +97,11 @@ pub fn start(install: &Path, profile: &Path) -> Result<()> {
         .spawn()
         .with_context(|| format!("starting {}", binary.display()))?;
     Ok(())
+}
+
+#[cfg(not(unix))]
+pub fn start(_install: &Path, _profile: &Path) -> Result<()> {
+    bail!("restarting Nebbia is only supported on Unix for now")
 }
 
 fn sibling(install: &Path, suffix: &str) -> Result<PathBuf> {

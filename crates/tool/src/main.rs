@@ -14,6 +14,7 @@ mod engine;
 mod extract;
 mod git;
 mod hash;
+mod icons;
 mod mach;
 mod netaudit;
 mod package;

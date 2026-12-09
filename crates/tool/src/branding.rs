@@ -9,11 +9,13 @@
 //! `engine/browser/branding/nebbia` from them:
 //!
 //! 1. copy Firefox's `unofficial` branding as a base, so every file the build
-//!    expects exists (Windows and macOS assets are replaced in Phase 8);
+//!    expects exists;
 //! 2. overlay `branding/nebbia/`;
 //! 3. add the default preferences (`prefs/nebbia.js`) and the bundled
 //!    extensions pinned in `addons.json`;
-//! 4. copy the logo and wordmark SVGs and render every PNG from them.
+//! 4. copy the logo and wordmark SVGs and render every PNG, `.ico` and
+//!    `.icns` from them (the Windows installer images and macOS
+//!    `Assets.car` stay generic: docs/platforms.md).
 //!
 //! No binary file is stored in the repository or in a patch.
 
@@ -22,6 +24,8 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail, ensure};
 use resvg::{tiny_skia, usvg};
+
+use crate::icons;
 
 /// Branding directory inside the Firefox source tree.
 pub const ENGINE_BRANDING_DIR: &str = "browser/branding/nebbia";
@@ -68,12 +72,41 @@ const PNGS: &[Png] = &[
         384,
     ),
     png("logo.svg", "content/about.png", 300, 236),
-    // Windows Start menu tiles (used from Phase 8).
+    // Windows Start menu tiles.
     png("logo.svg", "VisualElements_70.png", 142, 142),
     png("logo.svg", "VisualElements_150.png", 300, 300),
     png("logo-private.svg", "PrivateBrowsing_70.png", 142, 142),
     png("logo-private.svg", "PrivateBrowsing_150.png", 300, 300),
 ];
+
+/// Windows and macOS icons, replacing the generic ones of the base
+/// branding (pbmode.ico shows Firefox's private-browsing mask). The other
+/// .ico files there (new tab, new window, PDF) are generic glyphs.
+enum Icon {
+    Ico(&'static [u32]),
+    Icns,
+}
+
+const ICONS: &[(&str, &str, Icon)] = &[
+    ("logo.svg", "firefox.ico", Icon::Ico(&[16, 32, 48, 256])),
+    ("logo.svg", "firefox64.ico", Icon::Ico(&[16, 32, 48, 64])),
+    (
+        "logo-private.svg",
+        "pbmode.ico",
+        Icon::Ico(&[16, 32, 48, 256]),
+    ),
+    ("logo.svg", "document.ico", Icon::Ico(&[16, 32, 48, 256])),
+    ("logo.svg", "firefox.icns", Icon::Icns),
+    ("logo.svg", "document.icns", Icon::Icns),
+    ("logo.svg", "disk.icns", Icon::Icns),
+];
+
+fn render_icon(svg: &[u8], icon: &Icon) -> Result<Vec<u8>> {
+    match icon {
+        Icon::Ico(sizes) => icons::ico(svg, sizes),
+        Icon::Icns => icons::icns(svg),
+    }
+}
 
 /// SVG sources copied as they are.
 const SVGS: &[(&str, &str)] = &[
@@ -121,6 +154,16 @@ pub fn install(src: &Path, extras: &Extras, engine: &Path) -> Result<()> {
         let data = render_png(&svg, p.w, p.h).with_context(|| format!("rendering {}", p.dest))?;
         fs::write(dest.join(p.dest), data).with_context(|| format!("writing {}", p.dest))?;
     }
+    for (from, to, icon) in ICONS {
+        let target = dest.join(to);
+        ensure!(
+            target.is_file(),
+            "{to} is not in the base branding any more: check ICONS"
+        );
+        let svg = fs::read(src.join(from)).with_context(|| format!("reading {from}"))?;
+        let data = render_icon(&svg, icon).with_context(|| format!("rendering {to}"))?;
+        fs::write(&target, data).with_context(|| format!("writing {to}"))?;
+    }
     Ok(())
 }
 
@@ -162,6 +205,11 @@ pub fn preview(src: &Path, out: &Path) -> Result<()> {
         let name = p.dest.replace('/', "_");
         fs::write(out.join(&name), render_png(&svg, p.w, p.h)?)?;
         println!("{}", out.join(name).display());
+    }
+    for (from, to, icon) in ICONS {
+        let svg = fs::read(src.join(from)).with_context(|| format!("reading {from}"))?;
+        fs::write(out.join(to), render_icon(&svg, icon)?)?;
+        println!("{}", out.join(to).display());
     }
     Ok(())
 }
@@ -285,7 +333,10 @@ mod tests {
         fs::create_dir_all(base.join("content")).unwrap();
         fs::create_dir_all(base.join("pref")).unwrap();
         fs::write(base.join("configure.sh"), "MOZ_APP_DISPLAYNAME=Nightly\n").unwrap();
-        fs::write(base.join("firefox.ico"), "ico").unwrap();
+        fs::write(base.join("newtab.ico"), "ico").unwrap();
+        for (_, name, _) in ICONS {
+            fs::write(base.join(name), "generic").unwrap();
+        }
 
         let src = dir.path().join("branding");
         fs::create_dir_all(src.join("nebbia")).unwrap();
@@ -317,7 +368,12 @@ mod tests {
             fs::read_to_string(dest.join("configure.sh")).unwrap(),
             "MOZ_APP_DISPLAYNAME=Nebbia\n"
         );
-        assert!(dest.join("firefox.ico").is_file(), "base files are kept");
+        assert!(dest.join("newtab.ico").is_file(), "base files are kept");
+        assert_eq!(
+            &fs::read(dest.join("pbmode.ico")).unwrap()[..4],
+            [0, 0, 1, 0]
+        );
+        assert_eq!(&fs::read(dest.join("disk.icns")).unwrap()[..4], b"icns");
         assert!(dest.join("default256.png").is_file());
         assert!(dest.join("content/about-logo@2x.png").is_file());
         assert!(dest.join("content/firefox-wordmark.svg").is_file());

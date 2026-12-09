@@ -59,10 +59,16 @@ branding/
 `nb-tool apply` costruisce `engine/browser/branding/nebbia`:
 
 1. copia `browser/branding/unofficial` di Firefox come base, così esistono
-   tutti i file che la build si aspetta (icone Windows e macOS comprese,
-   che su Linux non si vedono e verranno sostituite nella Fase 8);
+   tutti i file che la build si aspetta;
 2. sovrappone `branding/nebbia/`;
-3. copia logo e wordmark e genera tutti i PNG (16–384 px) con `resvg`;
+3. copia logo e wordmark e genera tutti i PNG (16–384 px) con `resvg`, e
+   le icone Windows (`firefox.ico`, `firefox64.ico`, `pbmode.ico`,
+   `document.ico`) e macOS (`firefox.icns`, `document.icns`, `disk.icns`)
+   fatte di PNG (`crates/tool/src/icons.rs`). `pbmode.ico` di `unofficial`
+   ha la maschera con le orecchie da volpe della navigazione anonima di
+   Firefox. Restano di `unofficial` (globo generico, nessun marchio) le
+   immagini dell'installer Windows e `Assets.car` di macOS:
+   [platforms.md](platforms.md);
 4. sostituisce le immagini elencate in `branding/assets.txt`;
 5. registra il risultato come commit "nb: branding", prima delle patch.
 

@@ -134,6 +134,10 @@ fn check_signature(version: &Version, name: &str, package: &[u8], signature: &st
 
 /// Installs a verified package, if it is newer than the installation.
 fn install_verified(install: &Path, version: &Version, package: &[u8]) -> Result<()> {
+    ensure!(
+        cfg!(target_os = "linux"),
+        "installing updates is only supported on Linux for now (docs/platforms.md)"
+    );
     let installed = install::installed_version(install)?;
     ensure!(
         *version > installed,
