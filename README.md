@@ -5,12 +5,13 @@
 Nebbia è un browser desktop open source basato su Firefox: estetica ispirata a Zen,
 privacy ispirata a LibreWolf, niente telemetria né bloat.
 
-> **Stato: Fase 5.** Fatti: branding ([docs/branding.md](docs/branding.md)),
+> **Stato: Fase 6.** Fatti: branding ([docs/branding.md](docs/branding.md)),
 > debloat, privacy e de-Google ([docs/privacy.md](docs/privacy.md)),
 > impostazioni ([docs/settings.md](docs/settings.md)), anti-fingerprinting a
 > tre livelli ([docs/fingerprinting.md](docs/fingerprinting.md)), interfaccia
-> con schede verticali e pagina che galleggia ([docs/ui.md](docs/ui.md)). In
-> arrivo: temi, aggiornamenti firmati, Windows e macOS (vedi
+> con schede verticali e pagina che galleggia ([docs/ui.md](docs/ui.md)),
+> temi e mod ([docs/themes.md](docs/themes.md)). In arrivo: aggiornamenti
+> firmati, Windows e macOS (vedi
 > [docs/architecture.md](docs/architecture.md)).
 
 ## Avvio rapido (Linux)

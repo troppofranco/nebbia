@@ -167,3 +167,8 @@ pref("sidebar.verticalTabs.dragToPinPromo.dismissed", true);
 // Settings > Appearance > Layout (patches/0202-settings-layout.patch).
 pref("nebbia.ui.floating", true); // defined-in: browser/themes/shared/nebbia/ui.css
 pref("nebbia.ui.compact", false); // defined-in: browser/themes/shared/nebbia/ui.css
+
+// --- Phase 6: themes and mods ---------------------------------------------
+// Enabled mods (patches/0203-ui-mods.patch): JSON array of ids, edited from
+// Settings > Appearance > Mods.
+pref("nebbia.mods.enabled", "[]"); // defined-in: browser/components/nebbia/NebbiaMods.sys.mjs

@@ -1,0 +1,244 @@
+Nebbia: mods (CSS for the browser window, built-in and the user's own).
+
+Zen calls them mods; Firefox users know them as userChrome.css. Nebbia
+manages them: browser/components/nebbia/NebbiaMods.sys.mjs, run for each
+browser window from the browser-window-delayed-startup category, loads the
+enabled mods as user sheets on that window only (never on web pages, so a
+mod cannot change what sites see) and follows the nebbia.mods.enabled pref
+to add or remove them without a restart.
+
+Mods are CSS only: no script runs. Built-in mods sit in
+chrome://browser/skin/nebbia/mods/ (roomy, sharp, no-window-buttons); the
+user's are the *.css files of <profile>/chrome/mods. User sheets make
+existing userChrome.css snippets work unchanged (they use !important).
+See docs/themes.md.
+
+diff --git a/browser/components/BrowserComponents.manifest b/browser/components/BrowserComponents.manifest
+index 010e84aa2a..b4f3d4918f 100644
+--- a/browser/components/BrowserComponents.manifest
++++ b/browser/components/BrowserComponents.manifest
+@@ -70,6 +70,7 @@ category browser-window-load moz-src:///browser/components/customkeys/CustomKeys
+ 
+ category browser-window-delayed-startup moz-src:///browser/components/contentanalysis/content/ContentAnalysis.sys.mjs ContentAnalysis.initialize
+ category browser-window-delayed-startup resource:///modules/HomePage.sys.mjs HomePage.delayedStartup
++category browser-window-delayed-startup moz-src:///browser/components/nebbia/NebbiaMods.sys.mjs NebbiaMods.init
+ category browser-window-delayed-startup moz-src:///browser/components/genai/LinkPreview.sys.mjs LinkPreview.init
+ category browser-window-delayed-startup moz-src:///browser/components/reportbrokensite/ReportBrokenSite.sys.mjs ReportBrokenSite.init
+ category browser-window-delayed-startup moz-src:///browser/components/search/SearchUIUtils.sys.mjs SearchUIUtils.init
+diff --git a/browser/components/moz.build b/browser/components/moz.build
+index f9ac509165..7b2a629fb9 100644
+--- a/browser/components/moz.build
++++ b/browser/components/moz.build
+@@ -43,6 +43,7 @@ DIRS += [
+     "ipprotection",
+     "messagepreview",
+     "migration",
++    "nebbia",
+     "mozcachedohttp",
+     "multilineeditor",
+     "newtab",
+diff --git a/browser/components/nebbia/NebbiaMods.sys.mjs b/browser/components/nebbia/NebbiaMods.sys.mjs
+new file mode 100644
+index 0000000000..2c16ffc1ee
+--- /dev/null
++++ b/browser/components/nebbia/NebbiaMods.sys.mjs
+@@ -0,0 +1,129 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++const PREF_ENABLED = "nebbia.mods.enabled";
++const USER_DIR_NAME = "mods";
++const BUILTIN = ["roomy", "sharp", "no-window-buttons"];
++
++/**
++ * Mods: CSS files applied as user sheets to browser windows only, never to
++ * web pages. Built-in mods ship in chrome://browser/skin/nebbia/mods/, the
++ * user's own are the *.css files of <profile>/chrome/mods. The ids of the
++ * enabled mods are a JSON array in the nebbia.mods.enabled pref.
++ */
++export const NebbiaMods = {
++  get userDir() {
++    let dir = Services.dirsvc.get("UChrm", Ci.nsIFile);
++    dir.append(USER_DIR_NAME);
++    return dir;
++  },
++
++  /**
++   * @returns {{id: string, name: string, builtin: boolean, url: string}[]}
++   *   Built-in mods first, then the user's by file name.
++   */
++  list() {
++    let mods = BUILTIN.map(name => ({
++      id: `builtin:${name}`,
++      name,
++      builtin: true,
++      url: `chrome://browser/skin/nebbia/mods/${name}.css`,
++    }));
++    let dir = this.userDir;
++    if (!dir.exists() || !dir.isDirectory()) {
++      return mods;
++    }
++    let files = [];
++    for (let file of dir.directoryEntries) {
++      if (file.isFile() && file.leafName.toLowerCase().endsWith(".css")) {
++        files.push(file);
++      }
++    }
++    files.sort((a, b) => a.leafName.localeCompare(b.leafName));
++    for (let file of files) {
++      mods.push({
++        id: `user:${file.leafName}`,
++        name: file.leafName.slice(0, -".css".length),
++        builtin: false,
++        url: Services.io.newFileURI(file).spec,
++      });
++    }
++    return mods;
++  },
++
++  enabledIds() {
++    try {
++      let ids = JSON.parse(Services.prefs.getStringPref(PREF_ENABLED, "[]"));
++      return new Set(
++        Array.isArray(ids) ? ids.filter(id => typeof id == "string") : []
++      );
++    } catch {
++      return new Set();
++    }
++  },
++
++  isEnabled(id) {
++    return this.enabledIds().has(id);
++  },
++
++  setEnabled(id, enabled) {
++    let ids = this.enabledIds();
++    if (enabled) {
++      ids.add(id);
++    } else {
++      ids.delete(id);
++    }
++    Services.prefs.setStringPref(PREF_ENABLED, JSON.stringify([...ids].sort()));
++  },
++
++  revealUserDir() {
++    let dir = this.userDir;
++    if (!dir.exists()) {
++      dir.create(Ci.nsIFile.DIRECTORY_TYPE, 0o755);
++    }
++    try {
++      dir.reveal();
++    } catch {
++      dir.launch();
++    }
++  },
++
++  /** Called for each browser window (browser-window-delayed-startup). */
++  init(win) {
++    let utils = win.windowUtils;
++    let loaded = new Set();
++    let update = () => {
++      let enabled = this.enabledIds();
++      let wanted = new Set(
++        this.list()
++          .filter(mod => enabled.has(mod.id))
++          .map(mod => mod.url)
++      );
++      for (let url of loaded) {
++        if (!wanted.has(url)) {
++          utils.removeSheetUsingURIString(url, utils.USER_SHEET);
++          loaded.delete(url);
++        }
++      }
++      for (let url of wanted) {
++        if (loaded.has(url)) {
++          continue;
++        }
++        try {
++          utils.loadSheetUsingURIString(url, utils.USER_SHEET);
++          loaded.add(url);
++        } catch (e) {
++          console.error(`Nebbia: cannot load mod ${url}`, e);
++        }
++      }
++    };
++    update();
++    Services.prefs.addObserver(PREF_ENABLED, update);
++    win.addEventListener(
++      "unload",
++      () => Services.prefs.removeObserver(PREF_ENABLED, update),
++      { once: true }
++    );
++  },
++};
+diff --git a/browser/components/nebbia/moz.build b/browser/components/nebbia/moz.build
+new file mode 100644
+index 0000000000..7fc0c7adfe
+--- /dev/null
++++ b/browser/components/nebbia/moz.build
+@@ -0,0 +1,9 @@
++# -*- Mode: python; indent-tabs-mode: nil; tab-width: 40 -*-
++# vim: set filetype=python:
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this
++# file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++MOZ_SRC_FILES += [
++    "NebbiaMods.sys.mjs",
++]
+diff --git a/browser/themes/shared/jar.inc.mn b/browser/themes/shared/jar.inc.mn
+index 392161502a..f8a401b49e 100644
+--- a/browser/themes/shared/jar.inc.mn
++++ b/browser/themes/shared/jar.inc.mn
+@@ -21,6 +21,9 @@
+   skin/classic/browser/browser-colors.css                      (../shared/browser-colors.css)
+   skin/classic/browser/browser-shared.css                      (../shared/browser-shared.css)
+   skin/classic/browser/nebbia/ui.css                           (../shared/nebbia/ui.css)
++  skin/classic/browser/nebbia/mods/roomy.css                   (../shared/nebbia/mods/roomy.css)
++  skin/classic/browser/nebbia/mods/sharp.css                   (../shared/nebbia/mods/sharp.css)
++  skin/classic/browser/nebbia/mods/no-window-buttons.css       (../shared/nebbia/mods/no-window-buttons.css)
+   skin/classic/browser/formautofill-notification.css           (../shared/formautofill-notification.css)
+   skin/classic/browser/identity-credential-notification.css    (../shared/identity-credential-notification.css)
+   skin/classic/browser/menupanel.css                           (../shared/menupanel.css)
+diff --git a/browser/themes/shared/nebbia/mods/no-window-buttons.css b/browser/themes/shared/nebbia/mods/no-window-buttons.css
+new file mode 100644
+index 0000000000..2470185b73
+--- /dev/null
++++ b/browser/themes/shared/nebbia/mods/no-window-buttons.css
+@@ -0,0 +1,7 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++.titlebar-buttonbox-container {
++  display: none !important;
++}
+diff --git a/browser/themes/shared/nebbia/mods/roomy.css b/browser/themes/shared/nebbia/mods/roomy.css
+new file mode 100644
+index 0000000000..e751cbafa4
+--- /dev/null
++++ b/browser/themes/shared/nebbia/mods/roomy.css
+@@ -0,0 +1,8 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++:root {
++  --nebbia-gap: 14px !important;
++  --nebbia-radius: 14px !important;
++}
+diff --git a/browser/themes/shared/nebbia/mods/sharp.css b/browser/themes/shared/nebbia/mods/sharp.css
+new file mode 100644
+index 0000000000..675daddd16
+--- /dev/null
++++ b/browser/themes/shared/nebbia/mods/sharp.css
+@@ -0,0 +1,8 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++:root {
++  --nebbia-gap: 4px !important;
++  --nebbia-radius: 0px !important;
++}

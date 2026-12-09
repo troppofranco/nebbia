@@ -1,0 +1,107 @@
+Nebbia: Mods settings in Appearance.
+
+Adds a "Mods" group to Settings > Appearance: one checkbox per mod listed
+by NebbiaMods (patches/0203-ui-mods.patch), built-in first, then the
+user's files by name, and a button that opens <profile>/chrome/mods
+(creating it). Checking a box edits nebbia.mods.enabled; open windows
+follow at once. The list is read when the page opens. Texts in nebbia.ftl.
+
+diff --git a/browser/components/preferences/config/appearance.mjs b/browser/components/preferences/config/appearance.mjs
+index a5d6958c25..45c5542d45 100644
+--- a/browser/components/preferences/config/appearance.mjs
++++ b/browser/components/preferences/config/appearance.mjs
+@@ -463,3 +463,47 @@ SettingGroupManager.registerGroups({
+     ],
+   },
+ });
++
++const { NebbiaMods } = ChromeUtils.importESModule(
++  "moz-src:///browser/components/nebbia/NebbiaMods.sys.mjs"
++);
++
++Preferences.addAll([{ id: "nebbia.mods.enabled", type: "string" }]);
++
++Preferences.addSetting({
++  id: "nebbiaModsEnabled",
++  pref: "nebbia.mods.enabled",
++});
++
++const nebbiaModItems = NebbiaMods.list().map((mod, index) => {
++  const id = `nebbiaMod${index}`;
++  Preferences.addSetting({
++    id,
++    deps: ["nebbiaModsEnabled"],
++    get: () => NebbiaMods.isEnabled(mod.id),
++    set: value => NebbiaMods.setEnabled(mod.id, value),
++  });
++  return mod.builtin
++    ? { id, l10nId: `nebbia-mod-${mod.name}` }
++    : { id, l10nId: "nebbia-mod-user", l10nArgs: { name: mod.name } };
++});
++
++Preferences.addSetting({
++  id: "nebbiaModsFolder",
++  onUserClick: () => NebbiaMods.revealUserDir(),
++});
++
++SettingGroupManager.registerGroups({
++  nebbiaMods: {
++    l10nId: "nebbia-mods-group",
++    headingLevel: 2,
++    items: [
++      ...nebbiaModItems,
++      {
++        id: "nebbiaModsFolder",
++        l10nId: "nebbia-mods-folder",
++        control: "moz-box-button",
++      },
++    ],
++  },
++});
+diff --git a/browser/components/preferences/preferences.js b/browser/components/preferences/preferences.js
+index b7bde841a8..3f08d25285 100644
+--- a/browser/components/preferences/preferences.js
++++ b/browser/components/preferences/preferences.js
+@@ -282,6 +282,7 @@ const CONFIG_PANES = Object.freeze({
+       "browserIconEntry",
+       "windowDensity",
+       "nebbiaLayout",
++      "nebbiaMods",
+       "relatedSettings",
+     ],
+     module: "chrome://browser/content/preferences/config/appearance.mjs",
+diff --git a/browser/locales/en-US/browser/preferences/nebbia.ftl b/browser/locales/en-US/browser/preferences/nebbia.ftl
+index 1034098dcd..8ebf4a1949 100644
+--- a/browser/locales/en-US/browser/preferences/nebbia.ftl
++++ b/browser/locales/en-US/browser/preferences/nebbia.ftl
+@@ -66,3 +66,30 @@ nebbia-layout-floating =
+ nebbia-layout-compact =
+     .label = Compact toolbar
+     .description = Hide the toolbar until you move the pointer to the top edge of the window or press Ctrl+L.
++
++## Nebbia: mods.
++
++nebbia-mods-group =
++    .label = Mods
++    .description = Small style changes for the { -brand-short-name } window. Mods are CSS only and never apply to websites. Add your own as .css files in the mods folder, then reopen this page.
++
++nebbia-mod-roomy =
++    .label = Roomy
++    .description = Wider margin and rounder corners around the page.
++
++nebbia-mod-sharp =
++    .label = Sharp
++    .description = Square corners and a thin margin around the page.
++
++nebbia-mod-no-window-buttons =
++    .label = No window buttons
++    .description = Hide minimize, maximize and close. Useful with tiling window managers.
++
++# Variables:
++#   $name (String) - The file name of the mod, without .css
++nebbia-mod-user =
++    .label = { $name }
++    .description = Your mod, from the mods folder.
++
++nebbia-mods-folder =
++    .label = Open mods folder
