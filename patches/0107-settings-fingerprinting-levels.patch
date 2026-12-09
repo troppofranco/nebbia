@@ -1,0 +1,137 @@
+Nebbia: three fingerprinting protection levels in Settings.
+
+Firefox offers Fingerprinting Protection (FPP, on with Strict tracking
+protection) in its settings, but Resist Fingerprinting (RFP) and
+letterboxing only in about:config. Nebbia promises FPP, RFP and a Maximum
+level, so this adds a "Fingerprinting protection" group to Privacy and
+security with one choice:
+
+- Standard: FPP only (nothing is changed; Strict ETP turns it on);
+- Strict: privacy.resistFingerprinting;
+- Maximum: RFP, privacy.resistFingerprinting.letterboxing and webgl.disabled.
+
+The level is derived from those prefs rather than stored, so it cannot
+drift from them. Texts in nebbia.ftl. See docs/fingerprinting.md.
+
+diff --git a/browser/components/preferences/config/privacy.mjs b/browser/components/preferences/config/privacy.mjs
+index 67330d1e6f..e8e3a55a1d 100644
+--- a/browser/components/preferences/config/privacy.mjs
++++ b/browser/components/preferences/config/privacy.mjs
+@@ -4412,3 +4412,76 @@ SettingGroupManager.registerGroups({
+     ],
+   },
+ });
++
++// Nebbia: fingerprinting protection levels. The level is not stored: it is
++// read from the preferences it sets, so about:config changes show up here.
++Preferences.addAll([
++  { id: "privacy.resistFingerprinting.letterboxing", type: "bool" },
++  { id: "webgl.disabled", type: "bool" },
++]);
++
++Preferences.addSetting({
++  id: "nebbiaRfp",
++  pref: "privacy.resistFingerprinting",
++});
++
++Preferences.addSetting({
++  id: "nebbiaLetterboxing",
++  pref: "privacy.resistFingerprinting.letterboxing",
++});
++
++Preferences.addSetting({
++  id: "nebbiaWebglDisabled",
++  pref: "webgl.disabled",
++});
++
++Preferences.addSetting({
++  id: "nebbiaFingerprintingLevel",
++  deps: ["nebbiaRfp", "nebbiaLetterboxing", "nebbiaWebglDisabled"],
++  get: (_value, { nebbiaRfp, nebbiaLetterboxing, nebbiaWebglDisabled }) => {
++    if (!nebbiaRfp.value) {
++      return "standard";
++    }
++    return nebbiaLetterboxing.value && nebbiaWebglDisabled.value
++      ? "maximum"
++      : "strict";
++  },
++  set: (value, { nebbiaRfp, nebbiaLetterboxing, nebbiaWebglDisabled }) => {
++    nebbiaRfp.value = value != "standard";
++    nebbiaLetterboxing.value = value == "maximum";
++    nebbiaWebglDisabled.value = value == "maximum";
++  },
++  disabled: ({ nebbiaRfp, nebbiaLetterboxing, nebbiaWebglDisabled }) =>
++    nebbiaRfp.locked || nebbiaLetterboxing.locked || nebbiaWebglDisabled.locked,
++});
++
++SettingGroupManager.registerGroups({
++  nebbiaFingerprinting: {
++    l10nId: "nebbia-fingerprinting-group",
++    headingLevel: 2,
++    items: [
++      {
++        id: "nebbiaFingerprintingLevel",
++        control: "moz-radio-group",
++        l10nId: "nebbia-fingerprinting-level",
++        options: [
++          {
++            id: "nebbiaFingerprintingStandard",
++            value: "standard",
++            l10nId: "nebbia-fingerprinting-standard",
++          },
++          {
++            id: "nebbiaFingerprintingStrict",
++            value: "strict",
++            l10nId: "nebbia-fingerprinting-strict",
++          },
++          {
++            id: "nebbiaFingerprintingMaximum",
++            value: "maximum",
++            l10nId: "nebbia-fingerprinting-maximum",
++          },
++        ],
++      },
++    ],
++  },
++});
+diff --git a/browser/components/preferences/preferences.js b/browser/components/preferences/preferences.js
+index 7fb76f26ca..08ffad97b4 100644
+--- a/browser/components/preferences/preferences.js
++++ b/browser/components/preferences/preferences.js
+@@ -448,6 +448,7 @@ const CONFIG_PANES = Object.freeze({
+       "securityPrivacyStatus",
+       "securityPrivacyWarnings",
+       "etpStatus",
++      "nebbiaFingerprinting",
+       "ipprotection",
+       "cookiesAndSiteData2",
+       "history2",
+diff --git a/browser/locales/en-US/browser/preferences/nebbia.ftl b/browser/locales/en-US/browser/preferences/nebbia.ftl
+index 50a8badf50..4790dde1f3 100644
+--- a/browser/locales/en-US/browser/preferences/nebbia.ftl
++++ b/browser/locales/en-US/browser/preferences/nebbia.ftl
+@@ -32,3 +32,24 @@ nebbia-browsing-protection-group =
+ 
+ nebbia-safe-browsing-off =
+     .message = uBlock Origin, included with { -brand-short-name }, blocks known malicious sites with its malware lists while it stays installed. Downloaded files are not checked.
++
++## Nebbia: fingerprinting protection levels.
++
++nebbia-fingerprinting-group =
++    .label = Fingerprinting protection
++    .description = Sites can recognize your browser from details such as screen size, fonts, graphics card and time zone, even without cookies. Changes apply to pages you open or reload.
++
++nebbia-fingerprinting-level =
++    .aria-label = { nebbia-fingerprinting-group.label }
++
++nebbia-fingerprinting-standard =
++    .label = Standard
++    .description = Hides or randomizes the details most used to track you, such as canvas drawings and the list of fonts. Sites work as usual. Needs Strict tracking protection for normal windows.
++
++nebbia-fingerprinting-strict =
++    .label = Strict
++    .description = Makes { -brand-short-name } report the same details as every other browser with this setting: UTC time zone, light color scheme, rounded window sizes, fewer system details. Some sites will show the wrong time or look different.
++
++nebbia-fingerprinting-maximum =
++    .label = Maximum
++    .description = Strict, plus gray margins around pages so the window size gives nothing away, and WebGL off. Maps, 3D graphics and some games will not work.

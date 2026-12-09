@@ -36,5 +36,6 @@ ublockorigin.github.io                     uBlock Origin: filter lists
 ublockorigin.pages.dev                     uBlock Origin: filter lists (mirror)
 cdn.jsdelivr.net                           uBlock Origin: filter lists (mirror)
 malware-filter.gitlab.io                   uBlock Origin: malicious URL blocklist
+curbengh.github.io                         uBlock Origin: malicious URL blocklist (mirror, same author; assets.json lists both)
 pgl.yoyo.org                               uBlock Origin: Peter Lowe's ad and tracking server list
 publicsuffix.org                           uBlock Origin: Public Suffix List, to tell sites apart

@@ -52,6 +52,7 @@ branding/
 ├── audit-allowlist.txt    eccezioni motivate per audit-branding
 ├── assets.txt             immagini di Firefox da sostituire, e con cosa
 ├── assets/                illustrazione, glifo e immagine vuota sostitutivi
+├── reviewed-images.txt    immagini grandi di Firefox già guardate (hash)
 └── nebbia/                file di testo della cartella di branding Gecko
 ```
 
@@ -89,6 +90,9 @@ restano (`keep` con il motivo): icone generiche con "firefox" solo nel nome,
 un paesaggio senza mascotte, il QR del pannello "More from Mozilla" che è
 nascosto, i file Flatpak di Firefox che non usiamo.
 
+Il selettore "Browser icon" delle impostazioni offre come icona del
+programma i loghi di Firefox: è spento (`browser.shell.customIcon.enabled`).
+
 Se un aggiornamento di Firefox sposta o rimuove un file elencato,
 `nb-tool apply` si ferma e chiede di aggiornare `assets.txt`.
 
@@ -113,13 +117,23 @@ fase; l'audit segnala le voci che non corrispondono più a niente.
 
 Lo stesso comando controlla le immagini di `engine/browser` e
 `engine/toolkit` (esclusi test, documentazione e le cartelle di branding di
-Firefox): fallisce se un'immagine ha nel nome `kit-`, `fox`, `firefox`,
-`mozilla` o `mdn` e non è in `branding/assets.txt`. Il controllo è sul nome
-del file, quindi non vede un logo salvato con un nome neutro: le immagini
-nuove di ogni aggiornamento vanno guardate anche a occhio (Fase 9).
+Firefox) che `branding/assets.txt` non elenca:
 
-## Italiano
+- fallisce se il nome del file contiene `kit-`, `-kit`, `kit.`, `fox`,
+  `firefox`, `mozilla` o `mdn`;
+- fallisce se un'immagine "da illustrazione" (SVG oltre 3 KB, raster oltre
+  4 KB) non è in `branding/reviewed-images.txt` con lo stesso hash del
+  contenuto. Quel file elenca le immagini guardate una per una e trovate
+  senza mascotte né loghi di Firefox o Mozilla.
 
-`branding/nebbia/locales/it/` contiene già le stringhe di brand in italiano.
-L'interfaccia italiana completa richiede il repack con i pacchetti di
-traduzione di Mozilla (`firefox-l10n`), previsto nella Fase 3.
+Il controllo sui nomi da solo non basta: la volpe delle pagine di errore sta
+in `no-connection.svg`, quella del pannello di sicurezza del sito in
+`trustpanel-graphic-*.svg`. Per questo ogni immagine grande nuova o
+modificata da un aggiornamento di Firefox va guardata: la si aggiunge ad
+`assets.txt` se è marchiata, poi `nb-tool audit-branding --accept-images`
+riscrive `reviewed-images.txt` (rifiuta se resta un nome marchiato). Le icone
+piccole sono quasi tutte glifi monocromatici e restano controllate solo per
+nome.
+
+Restano di proposito i loghi di terzi: browser da cui importare i dati,
+icone dei siti per le scorciatoie, motori di ricerca, carte di pagamento.

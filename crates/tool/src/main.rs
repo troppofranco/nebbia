@@ -79,6 +79,10 @@ enum Cmd {
         /// Allowlist file (default: branding/audit-allowlist.txt).
         #[arg(long)]
         allowlist: Option<PathBuf>,
+        /// Record every illustration-sized image of engine/ as reviewed in
+        /// branding/reviewed-images.txt. Only after looking at them.
+        #[arg(long)]
+        accept_images: bool,
     },
     /// Check that every pref in prefs/nebbia.js still exists in engine/.
     CheckPrefs {
@@ -170,7 +174,15 @@ fn run(cli: Cli) -> Result<()> {
         Cmd::Build { opts } => opts.run(&project, Some("build")),
         Cmd::Run { opts } => opts.run(&project, Some("run")),
         Cmd::Mach { opts } => opts.run(&project, None),
-        Cmd::AuditBranding { dir, allowlist } => {
+        Cmd::AuditBranding {
+            accept_images: true,
+            ..
+        } => {
+            let n = assets::accept(&project.branding_dir(), &project.engine_dir())?;
+            eprintln!("{n} image(s) recorded in branding/{}", assets::REVIEWED);
+            Ok(())
+        }
+        Cmd::AuditBranding { dir, allowlist, .. } => {
             let dirs = if dir.is_empty() {
                 vec![project.objdir(mach::default_mozconfig()?)?.join("dist/bin")]
             } else {
@@ -180,7 +192,7 @@ fn run(cli: Cli) -> Result<()> {
                 allowlist.unwrap_or_else(|| project.branding_dir().join("audit-allowlist.txt"));
             let images = assets::audit(&project.branding_dir(), &project.engine_dir())?;
             audit::run(&dirs, &allowlist)?;
-            anyhow::ensure!(images == 0, "branding audit failed: images not covered");
+            anyhow::ensure!(images == 0, "branding audit failed: images to check");
             Ok(())
         }
         Cmd::CheckPrefs { file } => {

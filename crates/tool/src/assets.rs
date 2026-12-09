@@ -8,10 +8,17 @@
 //! `branding/assets.txt` lists each one with what replaces it: an SVG under
 //! `branding/` (rendered to PNG for raster targets), another engine file, or
 //! `keep` and a reason. `install` writes the replacements into `engine/`
-//! during the branding commit; `audit` finds images whose file name looks
-//! branded and that the list does not cover, so a new upstream image cannot
-//! slip through a rebase. The replaced files stay at their paths, so no
+//! during the branding commit. The replaced files stay at their paths, so no
 //! patch has to change a reference.
+//!
+//! `audit` checks the images the list does not cover, so a new upstream
+//! image cannot slip through a rebase:
+//! - any image whose file name looks branded fails;
+//! - an illustration-sized image (see `is_large`) must be in
+//!   `branding/reviewed-images.txt` with the same content hash. That file
+//!   records the images someone has looked at and found free of mascots and
+//!   logos; `nb-tool audit-branding --accept-images` rewrites it, and is
+//!   only to be run after looking at what the audit reported.
 
 use std::collections::HashSet;
 use std::fs;
@@ -23,9 +30,14 @@ use crate::branding::render_png;
 
 /// Manifest file inside the repository's `branding/` directory.
 pub const MANIFEST: &str = "assets.txt";
+/// Hashes of the reviewed illustration-sized images, in `branding/`.
+pub const REVIEWED: &str = "reviewed-images.txt";
 
 /// File-name fragments (lowercase) that mark an image as possibly branded.
-const NAME_PATTERNS: &[&str] = &["kit-", "fox", "firefox", "mozilla", "mdn"];
+const NAME_PATTERNS: &[&str] = &["kit-", "-kit", "kit.", "fox", "firefox", "mozilla", "mdn"];
+/// Smaller images are icons, almost all single-colour glyphs.
+const LARGE_SVG_BYTES: u64 = 3 * 1024;
+const LARGE_RASTER_BYTES: u64 = 4 * 1024;
 const IMAGE_EXTS: &[&str] = &["svg", "png", "webp", "avif", "jpg", "jpeg", "gif", "ico"];
 /// Engine directories scanned by `audit`.
 const ROOTS: &[&str] = &["browser", "toolkit"];
@@ -175,11 +187,24 @@ pub fn install(branding: &Path, engine: &Path) -> Result<Vec<String>> {
 
 fn looks_branded(name: &str) -> bool {
     let name = name.to_ascii_lowercase();
-    IMAGE_EXTS.contains(&extension(&name).as_str())
-        && NAME_PATTERNS.iter().any(|p| name.contains(p))
+    NAME_PATTERNS.iter().any(|p| name.contains(p))
 }
 
-fn walk(engine: &Path, rel: &str, out: &mut Vec<String>) -> Result<()> {
+fn is_large(path: &str, size: u64) -> bool {
+    size > if is_raster(path) {
+        LARGE_RASTER_BYTES
+    } else {
+        LARGE_SVG_BYTES
+    }
+}
+
+/// An image of the engine that `assets.txt` does not list.
+struct Image {
+    path: String,
+    size: u64,
+}
+
+fn walk(engine: &Path, rel: &str, out: &mut Vec<Image>) -> Result<()> {
     let dir = engine.join(rel);
     for entry in fs::read_dir(&dir).with_context(|| format!("reading {}", dir.display()))? {
         let entry = entry?;
@@ -190,39 +215,128 @@ fn walk(engine: &Path, rel: &str, out: &mut Vec<String>) -> Result<()> {
             if !SKIP_DIRS.contains(&name.as_str()) && !SKIP_PATHS.contains(&path.as_str()) {
                 walk(engine, &path, out)?;
             }
-        } else if kind.is_file() && looks_branded(&name) {
-            out.push(path);
+        } else if kind.is_file() && IMAGE_EXTS.contains(&extension(&name).as_str()) {
+            out.push(Image {
+                path,
+                size: entry.metadata()?.len(),
+            });
         }
     }
     Ok(())
 }
 
-/// Images under `engine` whose file name looks branded and that `entries`
-/// does not list, sorted.
-pub fn unlisted(engine: &Path, entries: &[Entry]) -> Result<Vec<String>> {
+fn unlisted_images(engine: &Path, entries: &[Entry]) -> Result<Vec<Image>> {
     let listed: HashSet<&str> = entries.iter().map(|e| e.target.as_str()).collect();
     let mut found = Vec::new();
     for root in ROOTS {
         walk(engine, root, &mut found)?;
     }
-    found.retain(|p| !listed.contains(p.as_str()));
-    found.sort();
+    found.retain(|i| !listed.contains(i.path.as_str()));
+    found.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(found)
 }
 
-/// Prints the unlisted images and returns how many there are.
-pub fn audit(branding: &Path, engine: &Path) -> Result<usize> {
+fn short_hash(path: &Path) -> Result<String> {
+    Ok(crate::hash::sha256_file(path)?[..16].to_owned())
+}
+
+/// Parses `reviewed-images.txt`: `<hash> <path>` per line.
+fn parse_reviewed(text: &str) -> Result<HashSet<(String, String)>> {
+    let mut set = HashSet::new();
+    for (n, line) in text.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let (hash, path) = line
+            .split_once(char::is_whitespace)
+            .with_context(|| format!("{REVIEWED} line {}: expected <hash> <path>", n + 1))?;
+        set.insert((hash.to_owned(), path.trim().to_owned()));
+    }
+    Ok(set)
+}
+
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Report {
+    /// Unlisted images whose file name looks branded.
+    pub branded_names: Vec<String>,
+    /// Illustration-sized images that are new or changed since the review.
+    pub unreviewed: Vec<String>,
+    /// Illustration-sized images checked against the review.
+    pub reviewed: usize,
+}
+
+pub fn check(branding: &Path, engine: &Path) -> Result<Report> {
     let entries = read_manifest(branding)?;
-    let found = unlisted(engine, &entries)?;
-    for path in &found {
-        println!("{path}: image not in branding/{MANIFEST}");
+    let reviewed_path = branding.join(REVIEWED);
+    let reviewed = match fs::read_to_string(&reviewed_path) {
+        Ok(text) => parse_reviewed(&text)?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => HashSet::new(),
+        Err(e) => return Err(e).with_context(|| format!("reading {}", reviewed_path.display())),
+    };
+    let mut report = Report::default();
+    for image in unlisted_images(engine, &entries)? {
+        let name = image.path.rsplit('/').next().unwrap_or_default();
+        if looks_branded(name) {
+            report.branded_names.push(image.path);
+        } else if is_large(&image.path, image.size) {
+            let hash = short_hash(&engine.join(&image.path))?;
+            if reviewed.contains(&(hash, image.path.clone())) {
+                report.reviewed += 1;
+            } else {
+                report.unreviewed.push(image.path);
+            }
+        }
+    }
+    Ok(report)
+}
+
+/// Rewrites `reviewed-images.txt` with every illustration-sized image that
+/// `assets.txt` does not list. Refuses while a file name looks branded.
+pub fn accept(branding: &Path, engine: &Path) -> Result<usize> {
+    let entries = read_manifest(branding)?;
+    let mut lines = vec![
+        "# Illustration-sized images of Firefox looked at and found free of its".to_owned(),
+        "# mascot and of Firefox or Mozilla logos: content hash (SHA-256, first 16".to_owned(),
+        "# hex digits) and path. Written by `nb-tool audit-branding --accept-images`;".to_owned(),
+        "# see docs/branding.md.".to_owned(),
+    ];
+    let mut count = 0;
+    for image in unlisted_images(engine, &entries)? {
+        let name = image.path.rsplit('/').next().unwrap_or_default();
+        ensure!(
+            !looks_branded(name),
+            "{}: the file name looks branded; list it in branding/{MANIFEST} first",
+            image.path
+        );
+        if is_large(&image.path, image.size) {
+            let hash = short_hash(&engine.join(&image.path))?;
+            lines.push(format!("{hash}  {}", image.path));
+            count += 1;
+        }
+    }
+    lines.push(String::new());
+    fs::write(branding.join(REVIEWED), lines.join("\n"))
+        .with_context(|| format!("writing branding/{REVIEWED}"))?;
+    Ok(count)
+}
+
+/// Prints the problems and returns how many there are.
+pub fn audit(branding: &Path, engine: &Path) -> Result<usize> {
+    let report = check(branding, engine)?;
+    for path in &report.branded_names {
+        println!("{path}: file name looks branded and is not in branding/{MANIFEST}");
+    }
+    for path in &report.unreviewed {
+        println!("{path}: new or changed image, look at it (branding/{REVIEWED})");
     }
     eprintln!(
-        "{} branded-looking image(s) not covered, {} listed",
-        found.len(),
-        entries.len()
+        "images: {} branded-looking name(s) not covered, {} new or changed, {} reviewed",
+        report.branded_names.len(),
+        report.unreviewed.len(),
+        report.reviewed
     );
-    Ok(found.len())
+    Ok(report.branded_names.len() + report.unreviewed.len())
 }
 
 #[cfg(test)]
@@ -309,11 +423,22 @@ a/mozilla-logo.svg  engine:a/avatar.svg
         assert_eq!(&png[1..4], b"PNG");
         assert_eq!(u32::from_be_bytes(png[16..20].try_into().unwrap()), 10);
 
-        // `a/` is not scanned; browser/x/kit-new.svg is the only miss.
-        let entries = read_manifest(&branding).unwrap();
+        // `a/` is not scanned; browser/x/kit-new.svg is the only branded
+        // name, and a large neutral image needs a review.
+        let large = format!("<svg>{}</svg>", " ".repeat(4000));
+        fs::write(engine.join("toolkit/scene.svg"), &large).unwrap();
+        let report = check(&branding, &engine).unwrap();
+        assert_eq!(report.branded_names, ["browser/x/kit-new.svg"]);
+        assert_eq!(report.unreviewed, ["toolkit/scene.svg"]);
+        assert!(accept(&branding, &engine).is_err());
+        fs::remove_file(engine.join("browser/x/kit-new.svg")).unwrap();
+        assert_eq!(accept(&branding, &engine).unwrap(), 1);
+        let report = check(&branding, &engine).unwrap();
+        assert!(report.unreviewed.is_empty() && report.reviewed == 1);
+        fs::write(engine.join("toolkit/scene.svg"), format!("{large} ")).unwrap();
         assert_eq!(
-            unlisted(&engine, &entries).unwrap(),
-            ["browser/x/kit-new.svg"]
+            check(&branding, &engine).unwrap().unreviewed,
+            ["toolkit/scene.svg"]
         );
 
         fs::remove_file(engine.join("a/fox.png")).unwrap();

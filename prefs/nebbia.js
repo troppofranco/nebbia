@@ -51,6 +51,9 @@ pref("browser.uitour.enabled", false);
 // No "make Nebbia your default browser" prompt at startup; the checkbox
 // stays in the settings.
 pref("browser.shell.checkDefaultBrowser", false);
+// The "Browser icon" picker offers Firefox logos (retro, pride, the mascot)
+// as the app icon: off (branding/assets.txt).
+pref("browser.shell.customIcon.enabled", false);
 // Personalised extension recommendations in about:addons.
 pref("browser.discovery.enabled", false);
 pref("extensions.htmlaboutaddons.recommendations.enabled", false);
@@ -136,3 +139,21 @@ pref("dom.security.https_only_mode", true);
 // modules/libpref/Preferences.cpp), and the category code only acts on a
 // user value: without it, choosing "strict" would do nothing.
 sticky_pref("browser.contentblocking.category", "strict"); // defined-in: browser/components/protections/ContentBlockingPrefs.sys.mjs
+
+// --- Phase 4: anti-fingerprinting ------------------------------------------
+// Standard level: Fingerprinting Protection (FPP), turned on in normal and
+// private windows by the Strict tracking protection above ("fpp,fppPrivate"
+// in browser.contentblocking.features.strict). Strict and Maximum levels
+// (Settings > Privacy and security > Fingerprinting protection,
+// patches/0107-settings-fingerprinting-levels.patch) set the prefs below.
+pref("privacy.resistFingerprinting", false);
+pref("privacy.resistFingerprinting.letterboxing", false); // defined-in: toolkit/components/resistfingerprinting/RFPHelper.sys.mjs
+pref("webgl.disabled", false);
+
+// WebRTC: gather candidates only on the interface of the default route, so
+// a page cannot learn the addresses of other interfaces (a VPN's physical
+// network, for one), and use only the proxy when one is set. Calls still
+// work; local addresses are already hidden behind mDNS names by default
+// (media.peerconnection.ice.obfuscate_host_addresses).
+pref("media.peerconnection.ice.default_address_only", true);
+pref("media.peerconnection.ice.proxy_only_if_behind_proxy", true);

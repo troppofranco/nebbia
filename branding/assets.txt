@@ -105,3 +105,62 @@ toolkit/themes/shared/illustrations/kit-happy.svg  assets/illustration.svg
 toolkit/themes/shared/illustrations/kit-holding-lock.svg  assets/illustration.svg
 toolkit/themes/shared/illustrations/kit-in-circle.svg  assets/illustration.svg
 toolkit/themes/shared/illustrations/kit-sympathetic.svg  assets/illustration.svg
+
+# Found by looking at every illustration-sized image (reviewed-images.txt):
+# mascots and logos whose file name does not say so.
+browser/base/content/logos/lockwise.svg  assets/blank.svg
+browser/base/content/logos/monitor.svg  assets/blank.svg
+browser/base/content/logos/vpn-promo-logo.svg  assets/blank.svg
+browser/components/aboutwelcome/assets/mr-rtamo-background-image.svg  assets/illustration.svg
+browser/components/aboutwelcome/assets/person-typing.svg  assets/illustration.svg
+browser/components/aboutwelcome/assets/splash-logo.svg  logo.svg
+browser/components/aiwindow/ui/assets/agent-watch-empty.svg  assets/illustration.svg
+browser/components/aiwindow/ui/assets/agent-watch-kit.svg  assets/illustration.svg
+browser/components/aiwindow/ui/assets/aitab-error-kit.svg  assets/illustration.svg
+browser/components/aiwindow/ui/assets/kit.svg  assets/illustration.svg
+browser/components/aiwindow/ui/assets/set-default-onboarding.svg  assets/illustration.svg
+browser/components/asrouter/content/assets/desktop-to-mobile-banner.svg  assets/blank.svg
+browser/components/asrouter/content/assets/glyph-mail-mask-16.svg  assets/blank.svg
+browser/components/asrouter/content/assets/hero-relay-email-masks.svg  assets/blank.svg
+browser/components/asrouter/content/assets/windows-guidance-static.svg  assets/blank.svg
+browser/components/asrouter/content/assets/windows-guidance.gif  assets/blank.svg  556x290
+browser/components/genai/assets/onboarding-link-preview-image-longpress.svg  assets/blank.svg
+browser/components/ipprotection/assets/vpn-settings-get-started.svg  assets/illustration.svg
+browser/components/privatebrowsing/content/assets/focus-logo.svg  assets/blank.svg
+browser/components/privatebrowsing/content/assets/moz-vpn.svg  assets/blank.svg
+browser/components/privatebrowsing/content/assets/private-promo-asset.svg  assets/blank.svg
+browser/components/privatebrowsing/content/assets/relay-promo.svg  assets/blank.svg
+browser/components/privatebrowsing/content/assets/vpn-logo.svg  assets/blank.svg
+browser/components/shell/assets/kit.gif  assets/illustration.svg  576x324
+browser/extensions/newtab/data/content/assets/download-qr-code-var-a.png  assets/blank.svg  240x382
+browser/extensions/newtab/data/content/assets/download-qr-code-var-b.png  assets/blank.svg  240x382
+browser/extensions/newtab/data/content/assets/download-qr-code-var-c.png  assets/blank.svg  240x382
+browser/extensions/newtab/data/content/assets/highlights/omc-newtab-follow.svg  assets/illustration.svg
+browser/extensions/newtab/data/content/assets/highlights/omc-newtab-wallpapers.svg  assets/illustration.svg
+browser/extensions/newtab/data/content/assets/highlights/widget-non-worldcup.png  assets/illustration.svg  768x462
+browser/extensions/newtab/data/content/assets/kit.png  assets/illustration.svg  529x529
+browser/extensions/newtab/data/content/assets/widget-privacy-kit.svg  assets/illustration.svg
+browser/extensions/newtab/data/content/assets/widgets-cta.svg  assets/illustration.svg
+browser/themes/shared/addons/extensions-panel-empty-onboarding.svg  assets/illustration.svg
+browser/themes/shared/addons/extensions-panel-empty.svg  assets/illustration.svg
+browser/themes/shared/identity-block/trustpanel-graphic-disabled.svg  assets/illustration.svg
+browser/themes/shared/identity-block/trustpanel-graphic-enabled.svg  assets/illustration.svg
+browser/themes/shared/identity-block/trustpanel-graphic-warning.svg  assets/illustration.svg
+browser/themes/shared/illustrations/tab-groups.svg  assets/illustration.svg
+browser/themes/shared/preferences/monitor-logo.svg  assets/blank.svg
+browser/themes/shared/preferences/thunderbird-color-16.svg  assets/blank.svg
+toolkit/mozapps/defaultagent/assets/default-browser-notification-privacy-image.svg  assets/illustration.svg
+toolkit/themes/shared/extensions/line.svg  logo.svg
+toolkit/themes/shared/illustrations/no-connection.svg  assets/illustration.svg
+toolkit/themes/shared/illustrations/security-error.svg  assets/illustration.svg
+
+# Firefox's alternative app icons (Windows): the picker that offers them is
+# off in Nebbia (browser.shell.customIcon.enabled, prefs/nebbia.js).
+browser/components/shell/icons/kit.ico  keep  Firefox app icon choice; the picker is off (browser.shell.customIcon.enabled)
+browser/components/shell/icons/minimal-dark.ico  keep  Firefox app icon choice; the picker is off (browser.shell.customIcon.enabled)
+browser/components/shell/icons/minimal-light.ico  keep  Firefox app icon choice; the picker is off (browser.shell.customIcon.enabled)
+browser/components/shell/icons/momo.ico  keep  Firefox app icon choice; the picker is off (browser.shell.customIcon.enabled)
+browser/components/shell/icons/pixelated.ico  keep  Firefox app icon choice; the picker is off (browser.shell.customIcon.enabled)
+browser/components/shell/icons/pride.ico  keep  Firefox app icon choice; the picker is off (browser.shell.customIcon.enabled)
+browser/components/shell/icons/retro2004.ico  keep  Firefox app icon choice; the picker is off (browser.shell.customIcon.enabled)
+browser/components/shell/icons/retro2017.ico  keep  Firefox app icon choice; the picker is off (browser.shell.customIcon.enabled)
