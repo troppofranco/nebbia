@@ -16,6 +16,7 @@ mod git;
 mod hash;
 mod mach;
 mod netaudit;
+mod package;
 mod prefs;
 mod project;
 
@@ -115,6 +116,30 @@ enum Cmd {
         #[arg(long)]
         out: Option<PathBuf>,
     },
+    /// Make the release package: `mach package` with the release
+    /// mozconfig, plus the version file and nebbia-updater (docs/updates.md).
+    Package {
+        /// Nebbia release number for this Firefox version (the 2 in
+        /// 161.0.1-2).
+        #[arg(long, required_unless_present = "tag", conflicts_with = "tag")]
+        release: Option<u32>,
+        /// Release tag (v161.0.1-2): its Firefox version must be the one in
+        /// upstream.json.
+        #[arg(long)]
+        tag: Option<String>,
+        /// Name of a file in mozconfigs/.
+        #[arg(long, default_value = "linux-release")]
+        mozconfig: String,
+        /// nebbia-updater binary (default: target/release/nebbia-updater).
+        #[arg(long)]
+        updater: Option<PathBuf>,
+        /// Output directory (default: dist/).
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Reuse the archive of an earlier `mach package`.
+        #[arg(long)]
+        skip_mach: bool,
+    },
     /// Branding assets (see docs/branding.md).
     #[command(subcommand)]
     Branding(BrandingCmd),
@@ -193,6 +218,49 @@ fn run(cli: Cli) -> Result<()> {
             let images = assets::audit(&project.branding_dir(), &project.engine_dir())?;
             audit::run(&dirs, &allowlist)?;
             anyhow::ensure!(images == 0, "branding audit failed: images to check");
+            Ok(())
+        }
+        Cmd::Package {
+            release,
+            tag,
+            mozconfig,
+            updater,
+            out,
+            skip_mach,
+        } => {
+            let release = match (release, tag) {
+                (Some(n), _) => n,
+                (None, Some(tag)) => package::release_from_tag(&tag, &project.upstream.version)?,
+                (None, None) => unreachable!("clap requires --release or --tag"),
+            };
+            anyhow::ensure!(release > 0, "release numbers start at 1");
+            if !skip_mach {
+                mach::mach(&project, &mozconfig, &["package".to_owned()])?;
+            }
+            let input = project
+                .objdir(&mozconfig)?
+                .join("dist")
+                .join(package::mach_package_name(&project.upstream.version));
+            let updater =
+                updater.unwrap_or_else(|| project.root.join("target/release/nebbia-updater"));
+            anyhow::ensure!(
+                updater.is_file(),
+                "{} not found: run `cargo build --release -p nebbia-updater` first",
+                updater.display()
+            );
+            let version = format!("{}-{release}", project.upstream.version);
+            let pkg = package::repack(
+                &input,
+                &updater,
+                &version,
+                &out.unwrap_or_else(|| project.root.join("dist")),
+            )?;
+            println!("{}", pkg.path.display());
+            eprintln!(
+                "Sign it with:\n  minisign -S -s <secret key> -m {} -t {:?}",
+                pkg.path.display(),
+                pkg.trusted_comment()
+            );
             Ok(())
         }
         Cmd::CheckPrefs { file } => {

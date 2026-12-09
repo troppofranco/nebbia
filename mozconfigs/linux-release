@@ -1,0 +1,24 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+# Linux x86_64 release build, the one `nb-tool package` and the release
+# workflow use. Options checked against Firefox 161.0.1 (moz.configure,
+# build/moz.configure/lto-pgo.configure).
+#
+# Not PGO: it needs an instrumented build profiled under a display server,
+# which the release workflow does not have yet (docs/updates.md).
+
+. "$topsrcdir/../mozconfigs/common"
+
+ac_add_options --enable-bootstrap
+ac_add_options --enable-release
+ac_add_options --enable-optimize
+# Rust and C++ optimized together; thin LTO with clang when no mode is given
+# and PGO is off.
+ac_add_options --enable-lto=cross
+ac_add_options --disable-tests
+# No crash reporter, so no symbol server to upload symbols to.
+ac_add_options --disable-debug-symbols
+
+mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-nb-linux-release

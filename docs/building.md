@@ -27,6 +27,18 @@ cargo build --release -p nb-tool
 ./target/release/nb-tool run
 ```
 
+## Build di release e pacchetto
+
+```sh
+cargo build --release -p nb-tool -p nebbia-updater
+./target/release/nb-tool build --mozconfig linux-release
+./target/release/nb-tool package --release 1
+```
+
+`linux-release` aggiunge `--enable-release` e LTO: più RAM e molto più tempo
+di `linux-dev`. Il pacchetto finisce in `dist/` e va firmato a parte:
+[updates.md](updates.md).
+
 ## Verifica del sorgente upstream
 
 `upstream.json` fissa lo SHA-256 del tarball. `nb-tool fetch` rifiuta qualsiasi

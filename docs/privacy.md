@@ -29,7 +29,7 @@ funzioni citati sono quelli del sorgente.
 | Telemetria e data reporting (interfaccia compresa) | preferenze `datareporting.*`, `toolkit.telemetry.*` | `prefs/nebbia.js` |
 | Studi, Normandy, Nimbus | `app.normandy.enabled`, `app.shield.optoutstudies.enabled`, `nimbus.rollouts.enabled` | `prefs/nebbia.js` |
 | Crash reporter | `--disable-crashreporter`: invierebbe a `crash-reports.mozilla.com` | `mozconfigs/common` |
-| Updater di Mozilla | `--disable-updater`: interroga `aus5.mozilla.org`, che non conosce Nebbia. Sostituito nella Fase 7 | `mozconfigs/common` |
+| Updater di Mozilla | `--disable-updater`: interroga `aus5.mozilla.org`, che non conosce Nebbia. Sostituito da `nebbia-updater` ([updates.md](updates.md)) | `mozconfigs/common` |
 | Onboarding, CFR, UITour, promo (VPN, Relay, pin), "Altro da Mozilla" | preferenze | `prefs/nebbia.js` |
 | Contenuti sponsorizzati, storie e meteo in nuova scheda | preferenze di ActivityStream | `prefs/nebbia.js` |
 | Consigli di estensioni in about:addons | `browser.discovery.enabled`, `extensions.getAddons.showPane`, … | `prefs/nebbia.js` |
@@ -118,10 +118,11 @@ uBlock Origin è GPL-3.0: è un programma separato distribuito insieme a
 Nebbia, e il suo sorgente corrispondente è al link `source` di
 `addons.json`, che va citato nelle note di rilascio.
 
-Nota per la Fase 7: il manifest di pacchettizzazione include
-`distribution/*` solo nelle build di Mozilla (`BUILT_BY_MOZILLA` in
-`browser/installer/package-manifest.in`); il pacchetto di Nebbia dovrà
-aggiungerlo.
+Il manifest di pacchettizzazione include `distribution/*` solo nelle build
+di Mozilla (`BUILT_BY_MOZILLA` in `browser/installer/package-manifest.in`):
+`patches/0702-package-distribution.patch` aggiunge
+`distribution/extensions/`, altrimenti i pacchetti di release non avrebbero
+uBlock Origin.
 
 ## net-audit
 
@@ -163,5 +164,7 @@ Nebbia non ha connessioni fuori dal proxy e nessuna verso Google.
 
 Limiti: vede solo ciò che succede in quei minuti (i timer giornalieri no);
 il traffico UDP diverso dal DNS (WebRTC, HTTP/3) non passa dal proxy, ma
-richiede una risoluzione del nome che il log mostra. In CI arriverà con la
-build del browser in CI (Fase 7).
+richiede una risoluzione del nome che il log mostra. In CI gira sulla build
+di release prima di ogni pubblicazione (`.github/workflows/release.yml`).
+Non vede `nebbia-updater`, che è un processo a parte: i suoi host sono in
+[net/nebbia.md](net/nebbia.md).

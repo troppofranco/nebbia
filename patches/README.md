@@ -11,9 +11,9 @@ Regole:
   prima del primo `diff --git`);
 - ogni modifica C++ va giustificata nel commento: se basta una pref, un CSS o
   un modulo JS di chrome, usa quelli;
-- i numeri sono raggruppati per tema: `00xx` branding, `01xx` debloat e
-  privacy, `02xx` impostazioni, `03xx` anti-fingerprinting, `05xx` UI,
-  `06xx` temi, `07xx` updater.
+- i numeri sono raggruppati per tema: `00xx` branding, `01xx` debloat,
+  privacy e anti-fingerprinting (con le loro impostazioni), `02xx`
+  interfaccia, temi e mod, `07xx` aggiornamenti.
 
 Per creare una patch, modifica `engine/` e lancia
 `git -C engine diff > patches/NNNN-nome.patch`. Il comando `nb-tool export`

@@ -172,3 +172,9 @@ pref("nebbia.ui.compact", false); // defined-in: browser/themes/shared/nebbia/ui
 // Enabled mods (patches/0203-ui-mods.patch): JSON array of ids, edited from
 // Settings > Appearance > Mods.
 pref("nebbia.mods.enabled", "[]"); // defined-in: browser/components/nebbia/NebbiaMods.sys.mjs
+
+// --- Phase 7: updates -----------------------------------------------------
+// Ask nebbia-updater at startup and every 12 hours whether a release is out
+// (patches/0701-updates-notification.patch). It contacts api.github.com;
+// does nothing in builds without nebbia-updater (docs/updates.md).
+pref("nebbia.updates.enabled", true); // defined-in: browser/components/nebbia/NebbiaUpdates.sys.mjs

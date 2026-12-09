@@ -1,0 +1,188 @@
+Nebbia: update notifications through nebbia-updater.
+
+Mozilla's updater is off (--disable-updater: it asks aus5.mozilla.org,
+which does not know Nebbia). Without this, nothing would tell users that a
+security update is out. browser/components/nebbia/NebbiaUpdates.sys.mjs,
+run once per session from browser-idle-startup and then every 12 hours,
+runs nebbia-updater check (Subprocess.sys.mjs) when the binary sits next to
+nebbia, i.e. in release packages only; development builds and distribution
+packages, which update in their own way, run nothing.
+
+The browser does no update networking: nebbia-updater (crates/updater)
+talks to GitHub and verifies the minisign signature. When a release is out
+a notification offers "Update and restart", which hands the work to
+nebbia-updater update --wait-pid --restart-profile and quits: the updater
+installs once Nebbia is gone and starts it again in any case. If the
+installation is not writable by the user, the notification says how to
+update instead. Off with nebbia.updates.enabled. See docs/updates.md.
+
+diff --git a/browser/components/BrowserComponents.manifest b/browser/components/BrowserComponents.manifest
+index b4f3d4918f..439f75bd05 100644
+--- a/browser/components/BrowserComponents.manifest
++++ b/browser/components/BrowserComponents.manifest
+@@ -199,6 +199,7 @@ category browser-first-window-ready resource://gre/modules/SandboxUtils.sys.mjs
+ 
+ category browser-idle-startup moz-src:///browser/components/places/PlacesUIUtils.sys.mjs PlacesUIUtils.unblockToolbars
+ category browser-idle-startup resource:///modules/BuiltInThemes.sys.mjs BuiltInThemes.ensureBuiltInThemes
++category browser-idle-startup moz-src:///browser/components/nebbia/NebbiaUpdates.sys.mjs NebbiaUpdates.init
+ category browser-idle-startup resource://gre/modules/RFPHelper.sys.mjs RFPHelper.init
+ category browser-idle-startup resource://gre/modules/Blocklist.sys.mjs Blocklist.loadBlocklistAsync
+ category browser-idle-startup moz-src:///security/manager/ssl/RemoteSecuritySettings.sys.mjs RemoteSecuritySettings.init
+diff --git a/browser/components/nebbia/NebbiaUpdates.sys.mjs b/browser/components/nebbia/NebbiaUpdates.sys.mjs
+new file mode 100644
+index 0000000000..885bafe4c2
+--- /dev/null
++++ b/browser/components/nebbia/NebbiaUpdates.sys.mjs
+@@ -0,0 +1,123 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++const lazy = {};
++ChromeUtils.defineESModuleGetters(lazy, {
++  BrowserWindowTracker: "resource:///modules/BrowserWindowTracker.sys.mjs",
++  Subprocess: "resource://gre/modules/Subprocess.sys.mjs",
++  setInterval: "resource://gre/modules/Timer.sys.mjs",
++});
++
++const PREF_ENABLED = "nebbia.updates.enabled";
++const UPDATER = "nebbia-updater";
++const EXIT_UPDATE_AVAILABLE = 10;
++const CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000;
++const NOTIFICATION = "nebbia-update-available";
++const VERSION_RE = /^\d+(\.\d+){1,3}-\d+$/;
++
++/**
++ * Update notifications. The browser does no update networking itself: it
++ * runs nebbia-updater (next to the nebbia binary, absent from development
++ * builds and distribution packages) to ask whether a newer release exists,
++ * and, when the user accepts, to download, verify, install it and start
++ * Nebbia again once it has quit. See docs/updates.md.
++ */
++export const NebbiaUpdates = {
++  _started: false,
++  _updating: false,
++
++  get updater() {
++    let file = Services.dirsvc.get("GreBinD", Ci.nsIFile);
++    file.append(UPDATER);
++    return file;
++  },
++
++  init() {
++    if (this._started) {
++      return;
++    }
++    this._started = true;
++    this.check().catch(console.error);
++    lazy.setInterval(
++      () => this.check().catch(console.error),
++      CHECK_INTERVAL_MS
++    );
++  },
++
++  async check() {
++    let updater = this.updater;
++    if (!Services.prefs.getBoolPref(PREF_ENABLED, true) || !updater.exists()) {
++      return;
++    }
++    let proc = await lazy.Subprocess.call({
++      command: updater.path,
++      arguments: ["check"],
++    });
++    let output = "";
++    let chunk;
++    while ((chunk = await proc.stdout.readString())) {
++      output += chunk;
++    }
++    let { exitCode } = await proc.wait();
++    let version = output.trim();
++    if (exitCode == EXIT_UPDATE_AVAILABLE && VERSION_RE.test(version)) {
++      await this.notify(version);
++    }
++  },
++
++  async notify(version) {
++    let win = lazy.BrowserWindowTracker.getTopWindow();
++    if (!win || win.gNotificationBox.getNotificationWithValue(NOTIFICATION)) {
++      return;
++    }
++    win.MozXULElement.insertFTLIfNeeded("browser/nebbia-updates.ftl");
++    let canInstall = this.updater.parent.isWritable();
++    let buttons = canInstall
++      ? [
++          {
++            "l10n-id": "nebbia-update-restart",
++            callback: () => {
++              this.updateAndRestart().catch(console.error);
++              return true;
++            },
++          },
++        ]
++      : [];
++    await win.gNotificationBox.appendNotification(
++      NOTIFICATION,
++      {
++        label: {
++          "l10n-id": canInstall
++            ? "nebbia-update-available"
++            : "nebbia-update-available-manual",
++          "l10n-args": { version },
++        },
++        priority: win.gNotificationBox.PRIORITY_INFO_HIGH,
++      },
++      buttons
++    );
++  },
++
++  async updateAndRestart() {
++    if (this._updating) {
++      Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit);
++      return;
++    }
++    this._updating = true;
++    let profile = Services.dirsvc.get("ProfD", Ci.nsIFile).path;
++    await lazy.Subprocess.call({
++      command: this.updater.path,
++      arguments: [
++        "--log",
++        PathUtils.join(profile, "nebbia-updater.log"),
++        "update",
++        "--wait-pid",
++        String(Services.appinfo.processID),
++        "--restart-profile",
++        profile,
++      ],
++    });
++    Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit);
++  },
++};
+diff --git a/browser/components/nebbia/moz.build b/browser/components/nebbia/moz.build
+index 7fc0c7adfe..9f5b81dd62 100644
+--- a/browser/components/nebbia/moz.build
++++ b/browser/components/nebbia/moz.build
+@@ -6,4 +6,5 @@
+ 
+ MOZ_SRC_FILES += [
+     "NebbiaMods.sys.mjs",
++    "NebbiaUpdates.sys.mjs",
+ ]
+diff --git a/browser/locales/en-US/browser/nebbia-updates.ftl b/browser/locales/en-US/browser/nebbia-updates.ftl
+new file mode 100644
+index 0000000000..7cfe049201
+--- /dev/null
++++ b/browser/locales/en-US/browser/nebbia-updates.ftl
+@@ -0,0 +1,13 @@
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this
++# file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++# Variables:
++#   $version (String) - The new version, e.g. 161.0.1-2
++nebbia-update-available = { -brand-short-name } { $version } is available. It will be verified, installed and started after { -brand-short-name } closes.
++# Variables:
++#   $version (String) - The new version, e.g. 161.0.1-2
++nebbia-update-available-manual = { -brand-short-name } { $version } is available. Update it with the tool you installed it with, or run nebbia-updater as the owner of the installation.
++nebbia-update-restart =
++    .label = Update and restart
++    .accesskey = U

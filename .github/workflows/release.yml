@@ -1,0 +1,67 @@
+# Build, package, sign and upload a Linux release when a v<firefox>-<n> tag
+# is pushed (docs/updates.md). The release is created as a draft: the
+# updater ignores drafts, so nothing reaches users until a maintainer has
+# looked at it and published it by hand.
+#
+# Secrets: MINISIGN_SECRET_KEY (the contents of the minisign secret key
+# file) and MINISIGN_PASSWORD. The public half must be committed as
+# keys/nebbia-release.pub, or the verification step fails.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  linux:
+    # A full LTO build needs ~40 GB of disk and takes hours on a standard
+    # runner; set the NEBBIA_RELEASE_RUNNER variable to a larger one.
+    runs-on: ${{ vars.NEBBIA_RELEASE_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 350
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - name: System packages
+        run: sudo apt-get update && sudo apt-get install -y minisign
+      - name: Toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: nb-tool and nebbia-updater
+        run: cargo build --release --locked -p nb-tool -p nebbia-updater
+      - name: Fetch and patch Firefox
+        run: ./target/release/nb-tool fetch && ./target/release/nb-tool apply
+      - name: Build dependencies
+        run: ./target/release/nb-tool mach --mozconfig linux-release -- --no-interactive bootstrap --application-choice browser
+      - name: Build
+        run: ./target/release/nb-tool build --mozconfig linux-release
+      - name: Checks
+        run: ./target/release/nb-tool check-prefs && ./target/release/nb-tool audit-branding --dir engine/obj-nb-linux-release/dist/bin
+      - name: Network audit
+        run: ./target/release/nb-tool net-audit --binary engine/obj-nb-linux-release/dist/bin/nebbia --out net-audit.md
+      - name: Package
+        run: ./target/release/nb-tool package --tag "$GITHUB_REF_NAME"
+      - name: Sign
+        env:
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+          MINISIGN_PASSWORD: ${{ secrets.MINISIGN_PASSWORD }}
+        run: |
+          umask 077 && printf '%s\n' "$MINISIGN_SECRET_KEY" > "$RUNNER_TEMP/nebbia.key"
+          V="${GITHUB_REF_NAME#v}" && P="nebbia-$V-linux-x86_64.tar.xz"
+          printf '%s\n' "$MINISIGN_PASSWORD" | minisign -S -s "$RUNNER_TEMP/nebbia.key" -m "dist/$P" -t "nebbia $V $P"
+          rm -f "$RUNNER_TEMP/nebbia.key"
+      # The updater built from this commit, with its built-in key, must
+      # accept the package exactly as users will download it.
+      - name: Verify with nebbia-updater
+        run: ./target/release/nebbia-updater verify dist/nebbia-*-linux-x86_64.tar.xz
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "Nebbia ${GITHUB_REF_NAME#v}" --notes-file net-audit.md dist/nebbia-*-linux-x86_64.tar.xz dist/nebbia-*-linux-x86_64.tar.xz.minisig

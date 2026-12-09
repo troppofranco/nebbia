@@ -1,5 +1,5 @@
-# Lint and test the Rust workspace (nb-tool and, later, the other crates).
-# The Firefox build itself gets its own workflow in a later phase.
+# Lint and test the Rust workspace (nb-tool, net-audit, nebbia-updater).
+# The Firefox build and the release are in release.yml.
 name: rust
 
 on:

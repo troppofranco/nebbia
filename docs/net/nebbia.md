@@ -1,6 +1,6 @@
 # net-audit: Nebbia 161.0.1
 
-Build di sviluppo Linux x86_64, patch 0001–0202, 9 dicembre 2026. Generato con `nb-tool net-audit --out` (modalità rigorosa: fallisce su host fuori da `net/allowlist.txt`). Esito: 14 host, tutti ammessi, nessuno di Google, nessuna connessione fuori dal proxy. Il mirror della lista anti-malware di uBlock (`malware-filter.gitlab.io` o `curbengh.github.io`) cambia da un avvio all'altro; entrambi sono ammessi.
+Build di sviluppo Linux x86_64, patch 0001–0702, 9 dicembre 2026. Generato con `nb-tool net-audit --out` (modalità rigorosa: fallisce su host fuori da `net/allowlist.txt`). Esito: 14 host, tutti ammessi, nessuno di Google, nessuna connessione fuori dal proxy. Il mirror della lista anti-malware di uBlock (`malware-filter.gitlab.io` o `curbengh.github.io`) cambia da un avvio all'altro; entrambi sono ammessi.
 
 | Host | Via | Scenarios | Ports | Count | Allowed by |
 |---|---|---|---|---|---|
@@ -15,6 +15,20 @@ Build di sviluppo Linux x86_64, patch 0001–0202, 9 dicembre 2026. Generato con
 | publicsuffix.org | proxy | first-run | 443 | 1 | `publicsuffix.org`: uBlock Origin: Public Suffix List, to tell sites apart |
 | push.services.mozilla.com | proxy | first-run, restart | 443 | 4 | `push.services.mozilla.com`: Web Push connection (dom.push.serverURL), for site notifications |
 | services.addons.mozilla.org | proxy | first-run | 443 | 1 | `services.addons.mozilla.org`: AMO API: metadata of installed extensions (extensions.getAddons.*) |
-| ublockorigin.github.io | proxy | first-run, restart | 443 | 2 | `ublockorigin.github.io`: uBlock Origin: filter lists |
-| ublockorigin.pages.dev | proxy | first-run | 443 | 1 | `ublockorigin.pages.dev`: uBlock Origin: filter lists (mirror) |
+| ublockorigin.github.io | proxy | first-run | 443 | 1 | `ublockorigin.github.io`: uBlock Origin: filter lists |
+| ublockorigin.pages.dev | proxy | first-run, restart | 443 | 2 | `ublockorigin.pages.dev`: uBlock Origin: filter lists (mirror) |
 | versioncheck-bg.addons.mozilla.org | proxy | first-run | 443 | 1 | `versioncheck-bg.addons.mozilla.org`: Update checks for installed extensions (security fixes included) |
+
+## Fuori da net-audit: nebbia-updater
+
+Nei pacchetti di release il browser esegue `nebbia-updater check` all'avvio e
+ogni 12 ore ([updates.md](../updates.md)). È un processo separato, assente
+da `dist/bin`, che non passa dal proxy di net-audit:
+
+| Host | Quando | Perché |
+|---|---|---|
+| api.github.com | all'avvio e ogni 12 ore | ultima release (`releases/latest`) |
+| github.com | solo aggiornando | download del pacchetto e della firma |
+| release-assets.githubusercontent.com, objects.githubusercontent.com | solo aggiornando | dove GitHub reindirizza i download |
+
+Si spegne con `nebbia.updates.enabled = false`.

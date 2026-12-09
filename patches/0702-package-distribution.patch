@@ -1,0 +1,20 @@
+Nebbia: package the bundled extensions.
+
+The package manifest only takes distribution/ in Mozilla's own builds
+(BUILT_BY_MOZILLA). Nebbia puts the extensions it bundles (addons.json,
+uBlock Origin) in distribution/extensions/, where Gecko installs them from
+into new profiles: without this line `mach package`, and so every release
+package, would leave them out. Only extensions/ is taken, the one
+directory Nebbia fills.
+
+diff --git a/browser/installer/package-manifest.in b/browser/installer/package-manifest.in
+index 04bd23515e..e1b9b328f7 100644
+--- a/browser/installer/package-manifest.in
++++ b/browser/installer/package-manifest.in
+@@ -472,4 +472,6 @@ bin/libfreebl_64int_3.so
+ 
+ #if defined(BUILT_BY_MOZILLA)
+ @RESPATH@/distribution/*
++#else
++@RESPATH@/distribution/extensions/*
+ #endif

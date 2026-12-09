@@ -5,3 +5,5 @@
 /.cache/
 # Output di Cargo.
 /target/
+# Pacchetti di release (`nb-tool package`).
+/dist/

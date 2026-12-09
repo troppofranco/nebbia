@@ -15,8 +15,10 @@ prefs/          preferenze predefinite di Nebbia (vedi privacy.md)
 addons.json     estensioni incluse: versione, URL e SHA-256 pinnati
 net/            allowlist delle connessioni per net-audit
 patches/        modifiche al sorgente, numerate e applicate in ordine
-mozconfigs/     opzioni di build: common + una per piattaforma
+mozconfigs/     opzioni di build: common + una per piattaforma e profilo
+keys/           chiave pubblica minisign delle release (vedi updates.md)
 crates/         codice Rust (workspace Cargo unico)
+.github/        CI: lint e test Rust, pipeline di release
 docs/           questa documentazione
 ```
 
@@ -50,6 +52,7 @@ CLI in Rust (`crates/tool`). Comandi disponibili dalla Fase 0:
 | `branding outline`, `branding preview` | Wordmark in tracciati; anteprima dei PNG. |
 | `check-prefs` | Verifica che ogni preferenza di `prefs/nebbia.js` esista ancora nel sorgente ([privacy.md](privacy.md)). |
 | `net-audit` | Avvia il browser headless dietro un proxy che registra gli host contattati e li confronta con `net/allowlist.txt` ([privacy.md](privacy.md)). |
+| `package --release N` / `--tag vX-N` | `mach package` con `linux-release`, più `nebbia-release` e `nebbia-updater`, nel nome che l'updater cerca ([updates.md](updates.md)). Non firma. |
 
 Scelte di sicurezza:
 
@@ -68,8 +71,9 @@ post-quantistico) e le root CA di `webpki-roots`. Niente OpenSSL.
 
 ## Politica Rust
 
-Crate: `crates/tool` (nb-tool) e `crates/net-audit` (proxy e analisi delle
-connessioni, usato da nb-tool; per ora solo Unix, Windows nella Fase 8).
+Crate: `crates/tool` (nb-tool), `crates/net-audit` (proxy e analisi delle
+connessioni, usato da nb-tool; per ora solo Unix) e `crates/updater`
+(`nebbia-updater`, distribuito nel pacchetto: [updates.md](updates.md)).
 
 Vedi il prompt di progetto: tutto il codice nuovo non-UI in Rust, workspace
 unico, `unsafe` vietato (`unsafe_code = "deny"` nel workspace; i crate FFI con
