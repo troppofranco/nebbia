@@ -5,14 +5,20 @@
 //! nb-tool: fetches the pinned Firefox source, applies the patch set and
 //! drives `mach`.
 
+mod addons;
+mod audit;
+mod branding;
 mod download;
 mod engine;
 mod extract;
 mod git;
 mod hash;
 mod mach;
+mod netaudit;
+mod prefs;
 mod project;
 
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use anyhow::Result;
@@ -61,6 +67,69 @@ enum Cmd {
         #[command(flatten)]
         opts: MachOpts,
     },
+    /// Report user-visible strings that still say "Firefox" or "Mozilla"
+    /// and are not in branding/audit-allowlist.txt.
+    AuditBranding {
+        /// Directories to scan (default: the dist/bin of the default
+        /// mozconfig's objdir).
+        #[arg(long)]
+        dir: Vec<PathBuf>,
+        /// Allowlist file (default: branding/audit-allowlist.txt).
+        #[arg(long)]
+        allowlist: Option<PathBuf>,
+    },
+    /// Check that every pref in prefs/nebbia.js still exists in engine/.
+    CheckPrefs {
+        /// Preferences file (default: prefs/nebbia.js).
+        #[arg(long)]
+        file: Option<PathBuf>,
+    },
+    /// Run the built browser headless through a logging proxy and check
+    /// every host it contacts on its own against net/allowlist.txt.
+    NetAudit {
+        /// Browser executable (default: dist/bin/nebbia, else dist/bin/firefox,
+        /// of the default mozconfig's objdir).
+        #[arg(long)]
+        binary: Option<PathBuf>,
+        /// Seconds each scenario (first run, restart) lasts.
+        #[arg(long, default_value_t = 120)]
+        seconds: u64,
+        /// Refuse every connection instead of forwarding it (nothing leaves
+        /// the machine, but the browser sees a network that always fails).
+        #[arg(long)]
+        offline: bool,
+        /// Allowlist file (default: net/allowlist.txt).
+        #[arg(long)]
+        allowlist: Option<PathBuf>,
+        /// Print the report without failing on hosts that are not allowed
+        /// (to record a baseline, e.g. of vanilla Firefox).
+        #[arg(long)]
+        report_only: bool,
+        /// Also write the report (Markdown) to this file.
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+    /// Branding assets (see docs/branding.md).
+    #[command(subcommand)]
+    Branding(BrandingCmd),
+}
+
+#[derive(Subcommand)]
+enum BrandingCmd {
+    /// Render the branding PNGs into a directory, to review them.
+    Preview {
+        /// Output directory.
+        out: PathBuf,
+    },
+    /// Convert the text of an SVG to paths with the given font file (used
+    /// to produce branding/wordmark.svg from branding/wordmark-source.svg).
+    Outline {
+        input: PathBuf,
+        output: PathBuf,
+        /// Font file (TTF/OTF/TTC) that provides the SVG's font family.
+        #[arg(long)]
+        font: PathBuf,
+    },
 }
 
 #[derive(clap::Args)]
@@ -99,6 +168,57 @@ fn run(cli: Cli) -> Result<()> {
         Cmd::Build { opts } => opts.run(&project, Some("build")),
         Cmd::Run { opts } => opts.run(&project, Some("run")),
         Cmd::Mach { opts } => opts.run(&project, None),
+        Cmd::AuditBranding { dir, allowlist } => {
+            let dirs = if dir.is_empty() {
+                vec![project.objdir(mach::default_mozconfig()?)?.join("dist/bin")]
+            } else {
+                dir
+            };
+            let allowlist =
+                allowlist.unwrap_or_else(|| project.branding_dir().join("audit-allowlist.txt"));
+            audit::run(&dirs, &allowlist)
+        }
+        Cmd::CheckPrefs { file } => {
+            let file = file.unwrap_or_else(|| project.prefs_file());
+            prefs::run(&file, &project.engine_dir())
+        }
+        Cmd::NetAudit {
+            binary,
+            seconds,
+            offline,
+            allowlist,
+            report_only,
+            out,
+        } => {
+            let binary = match binary {
+                Some(b) => b,
+                None => {
+                    let bin = project.objdir(mach::default_mozconfig()?)?.join("dist/bin");
+                    ["nebbia", "firefox"]
+                        .iter()
+                        .map(|n| bin.join(n))
+                        .find(|p| p.is_file())
+                        .unwrap_or_else(|| bin.join("nebbia"))
+                }
+            };
+            let allowlist = allowlist.unwrap_or_else(|| project.root.join("net/allowlist.txt"));
+            netaudit::run(
+                &binary,
+                seconds,
+                !offline,
+                &allowlist,
+                report_only,
+                out.as_deref(),
+            )
+        }
+        Cmd::Branding(BrandingCmd::Preview { out }) => {
+            branding::preview(&project.branding_dir(), &out)
+        }
+        Cmd::Branding(BrandingCmd::Outline {
+            input,
+            output,
+            font,
+        }) => branding::outline(&input, &font, &output),
     }
 }
 

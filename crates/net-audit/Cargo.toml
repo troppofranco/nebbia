@@ -1,0 +1,20 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+[package]
+name = "net-audit"
+version = "0.1.0"
+description = "Lists the hosts a browser build contacts on its own and checks them against an allowlist"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = "1.0.105"
+# Safe wrapper for kill(2) on a process group: no `unsafe` in this crate.
+rustix = { version = "1.1.6", features = ["process"] }
+tempfile = "3.27.0"

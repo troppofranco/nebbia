@@ -1,0 +1,54 @@
+Nebbia: let a default value of browser.contentblocking.category apply.
+
+Nebbia defaults Enhanced Tracking Protection to "strict" in
+prefs/nebbia.js. Firefox ignores a default value for the category pref:
+at startup ContentBlockingPrefs.matchCBCategory() looks only at the
+individual prefs, finds them at their defaults and records "standard".
+
+This adds applyDefaultCategory(), called once at init: when the category
+pref has no user value, its default is "strict" and every content blocking
+pref is still at its default, it selects "strict" exactly as the settings
+page does (updateCBCategory). The user can switch back to Standard or
+Custom; their choice is a user value and is never overridden again.
+Only "strict" is handled, which is the one value Nebbia uses.
+
+Chrome JS only: no pref can do this, and no C++ is touched.
+
+diff --git a/browser/components/protections/ContentBlockingPrefs.sys.mjs b/browser/components/protections/ContentBlockingPrefs.sys.mjs
+index 4b709b7..2d51557 100644
+--- a/browser/components/protections/ContentBlockingPrefs.sys.mjs
++++ b/browser/components/protections/ContentBlockingPrefs.sys.mjs
+@@ -518,6 +518,7 @@ export let ContentBlockingPrefs = {
+ 
+   init() {
+     this.setPrefExpectationsAndUpdate();
++    this.applyDefaultCategory();
+     this.matchCBCategory();
+ 
+     for (let prefix of PREF_PREFIXES_TO_OBSERVE) {
+@@ -525,6 +526,25 @@ export let ContentBlockingPrefs = {
+     }
+   },
+ 
++  /**
++   * Applies a category given as a default pref value (by a distribution)
++   * to a profile whose content blocking prefs are still untouched. Without
++   * this, matchCBCategory() would see default prefs and pick "standard".
++   */
++  applyDefaultCategory() {
++    if (Services.prefs.prefHasUserValue(this.PREF_CB_CATEGORY)) {
++      return;
++    }
++    let category = Services.prefs
++      .getDefaultBranch(null)
++      .getStringPref(this.PREF_CB_CATEGORY, "standard");
++    if (category != "strict" || !this.prefsMatch("standard")) {
++      return;
++    }
++    Services.prefs.setStringPref(this.PREF_CB_CATEGORY, category);
++    this.updateCBCategory();
++  },
++
+   uninit() {
+     for (let prefix of PREF_PREFIXES_TO_OBSERVE) {
+       Services.prefs.removeObserver(prefix, this);

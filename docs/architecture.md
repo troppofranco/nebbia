@@ -10,8 +10,12 @@ cambia rispetto a una release stabile di Firefox:
 
 ```
 upstream.json   release Firefox tracciata, URL e SHA-256 del tarball sorgente
+branding/       logo, wordmark e file di branding (vedi branding.md)
+prefs/          preferenze predefinite di Nebbia (vedi privacy.md)
+addons.json     estensioni incluse: versione, URL e SHA-256 pinnati
+net/            allowlist delle connessioni per net-audit
 patches/        modifiche al sorgente, numerate e applicate in ordine
-mozconfigs/     opzioni di build per piattaforma
+mozconfigs/     opzioni di build: common + una per piattaforma
 crates/         codice Rust (workspace Cargo unico)
 docs/           questa documentazione
 ```
@@ -21,8 +25,9 @@ repository git:
 
 ```
 upstream-161.0.1  ← tag: tarball Mozilla così com'è, verificato via SHA-256
-  └ 0001-….patch  ← un commit per patch, autore "nb-tool"
-    └ 0002-….patch
+  └ nb: branding  ← generato da branding/, prefs/ e addons.json
+    └ 0001-….patch  ← un commit per patch, autore "nb-tool"
+      └ 0002-….patch
 ```
 
 Così `nb-tool apply` riparte sempre dal tag e riapplica tutto, e una patch che
@@ -36,15 +41,20 @@ CLI in Rust (`crates/tool`). Comandi disponibili dalla Fase 0:
 | Comando | Cosa fa |
 |---|---|
 | `fetch [--force]` | Scarica il tarball pinnato, verifica lo SHA-256, lo estrae in `engine/`, crea commit e tag di base. Riusa la copia in `.cache/` se l'hash coincide. |
-| `apply` | Riporta `engine/` al tag di base e applica `patches/`. Si rifiuta se ci sono modifiche non salvate o commit non fatti da nb-tool. |
+| `apply` | Scarica (o riusa dalla cache) le estensioni di `addons.json` verificandone lo SHA-256, riporta `engine/` al tag di base, installa branding, preferenze ed estensioni (un commit) e applica `patches/`. Si rifiuta se ci sono modifiche non salvate o commit non fatti da nb-tool. |
 | `reset [--discard-changes]` | Riporta `engine/` al sorgente originale (l'objdir resta). |
 | `status` | Versione tracciata e patch applicate. |
 | `build`, `run` | `mach build` / `mach run` con `MOZCONFIG=mozconfigs/<nome>`. |
 | `mach -- <args>` | Qualsiasi comando mach con il nostro mozconfig. |
+| `audit-branding` | Cerca "Firefox"/"Mozilla" nelle stringhe della build, con allowlist motivata ([branding.md](branding.md)). |
+| `branding outline`, `branding preview` | Wordmark in tracciati; anteprima dei PNG. |
+| `check-prefs` | Verifica che ogni preferenza di `prefs/nebbia.js` esista ancora nel sorgente ([privacy.md](privacy.md)). |
+| `net-audit` | Avvia il browser headless dietro un proxy che registra gli host contattati e li confronta con `net/allowlist.txt` ([privacy.md](privacy.md)). |
 
 Scelte di sicurezza:
 
-- download solo HTTPS, solo da `archive.mozilla.org`; i redirect sono seguiti
+- download solo HTTPS, solo da `archive.mozilla.org` (sorgente) e
+  `addons.mozilla.org` (estensioni firmate); i redirect sono seguiti
   a mano e ogni hop è ricontrollato contro l'allowlist;
 - l'hash è calcolato durante il download e il file viene scartato se non
   coincide; un download troncato è un errore;
@@ -57,6 +67,9 @@ TLS: `ureq` + `rustls` con il provider `aws-lc-rs` (scambio di chiavi
 post-quantistico) e le root CA di `webpki-roots`. Niente OpenSSL.
 
 ## Politica Rust
+
+Crate: `crates/tool` (nb-tool) e `crates/net-audit` (proxy e analisi delle
+connessioni, usato da nb-tool; per ora solo Unix, Windows nella Fase 8).
 
 Vedi il prompt di progetto: tutto il codice nuovo non-UI in Rust, workspace
 unico, `unsafe` vietato (`unsafe_code = "deny"` nel workspace; i crate FFI con

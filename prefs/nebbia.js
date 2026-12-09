@@ -1,0 +1,129 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+// Nebbia default preferences.
+//
+// `nb-tool apply` installs this file as defaults/preferences/000-nebbia.js.
+// libpref reads default preference files in reverse alphabetical order and
+// the last value read wins (modules/libpref/Preferences.cpp,
+// pref_LoadPrefsInDir), so the name must sort before firefox.js.
+//
+// These are defaults, not locks: every value can be changed in about:config
+// and nothing here runs code. `nb-tool check-prefs` verifies that every name
+// still exists in the Firefox source. A pref that is not declared in
+// firefox.js, all.js or StaticPrefList.yaml carries a `defined-in:` comment
+// naming the file that reads it (and the key, when the file uses a branch).
+
+// --- Data collection -------------------------------------------------------
+// Nebbia is not a MOZILLA_OFFICIAL build, so Glean uploads are already
+// compiled out (toolkit/library/rust/gkrust-features.mozbuild). These prefs
+// also turn collection off and make the settings UI say so.
+pref("datareporting.policy.dataSubmissionEnabled", false);
+pref("datareporting.healthreport.uploadEnabled", false);
+pref("datareporting.usage.uploadEnabled", false);
+pref("toolkit.telemetry.archive.enabled", false);
+pref("toolkit.telemetry.shutdownPingSender.enabled", false);
+pref("toolkit.telemetry.firstShutdownPing.enabled", false);
+pref("toolkit.telemetry.newProfilePing.enabled", false);
+pref("toolkit.telemetry.bhrPing.enabled", false);
+pref("browser.newtabpage.activity-stream.telemetry", false); // defined-in: browser/extensions/newtab/lib/ActivityStream.sys.mjs "telemetry"
+
+// --- Studies and remote experiments ----------------------------------------
+pref("app.normandy.enabled", false);
+pref("app.normandy.api_url", "");
+pref("app.shield.optoutstudies.enabled", false);
+pref("nimbus.rollouts.enabled", false);
+
+// --- Onboarding, recommendations and promotions ----------------------------
+pref("browser.aboutwelcome.enabled", false);
+pref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.addons", false);
+pref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.features", false);
+pref("browser.preferences.moreFromMozilla", false);
+pref("browser.vpn_promo.enabled", false);
+pref("browser.promo.pin.enabled", false);
+pref("browser.promo.relay.enabled", false);
+// Any value other than available/offered/enabled hides Firefox Relay
+// (toolkit/components/satchel/integrations/FirefoxRelayUtils.sys.mjs).
+pref("signon.firefoxRelay.feature", "disabled");
+// UITour lets mozilla.org pages drive the browser UI.
+pref("browser.uitour.enabled", false);
+// Personalised extension recommendations in about:addons.
+pref("browser.discovery.enabled", false);
+pref("extensions.htmlaboutaddons.recommendations.enabled", false);
+pref("extensions.getAddons.showPane", false); // defined-in: toolkit/mozapps/extensions/content/aboutaddons-utils.mjs
+
+// --- New tab ----------------------------------------------------------------
+pref("browser.newtabpage.activity-stream.showSponsored", false); // defined-in: browser/extensions/newtab/lib/ActivityStream.sys.mjs "showSponsored"
+pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false); // defined-in: browser/extensions/newtab/lib/ActivityStream.sys.mjs "showSponsoredTopSites"
+pref("browser.newtabpage.activity-stream.feeds.section.topstories", false); // defined-in: browser/extensions/newtab/lib/ActivityStream.sys.mjs "feeds.section.topstories"
+pref("browser.newtabpage.activity-stream.showWeather", false); // defined-in: browser/extensions/newtab/lib/ActivityStream.sys.mjs "showWeather"
+pref("browser.topsites.contile.enabled", false);
+
+// --- Address bar and search -------------------------------------------------
+// The default engine is chosen in Phase 3; suggestions stay off until the
+// user turns them on, because every keystroke would go to the engine.
+pref("browser.search.suggest.enabled", false);
+pref("browser.urlbar.trending.featureGate", false);
+// No network lookup of the user's country (toolkit/modules/Region.sys.mjs
+// skips the request when the URL is empty).
+pref("browser.region.network.url", "");
+pref("browser.region.update.enabled", false);
+
+// --- Network ----------------------------------------------------------------
+// No connections to sites the user has not asked for.
+pref("network.prefetch-next", false);
+pref("network.dns.disablePrefetch", true);
+pref("browser.urlbar.speculativeConnect.enabled", false);
+pref("browser.places.speculativeConnect.enabled", false);
+// Captive portal and connectivity checks contact Mozilla at every start.
+// Phase 3 adds a switch in the settings.
+pref("network.captive-portal-service.enabled", false);
+pref("network.connectivity-service.enabled", false);
+// DNS stays with the system resolver: no automatic DoH rollout. Choosing a
+// DoH provider is left to the user (Phase 3).
+pref("doh-rollout.disable-heuristics", true); // defined-in: toolkit/components/doh/DoHController.sys.mjs
+
+// --- Accounts ---------------------------------------------------------------
+// Mozilla account and Sync are off by default; Phase 3 adds a switch.
+pref("identity.fxaccounts.enabled", false);
+
+// --- AI features ------------------------------------------------------------
+// Local translations do not use this engine and keep working
+// (toolkit/components/ml/content/EngineProcess.sys.mjs).
+pref("browser.ml.enable", false);
+pref("browser.ml.chat.enabled", false);
+pref("browser.ml.linkPreview.enabled", false);
+pref("browser.tabs.groups.smart.enabled", false);
+
+// --- Security and tracking protection --------------------------------------
+// Without this, the media plugin check (first run, then periodically) asks
+// Google's update service for the current Widevine version, even with DRM off (GMPInstallManager's
+// adjustForChromiumUpdateService runs before hidden plugins are skipped).
+// When the user enables DRM, the version comes from Mozilla's list instead.
+pref("media.gmp-widevinecdm.allow-chromium-update", false);
+
+// No Google services. "Search image with Google Lens" in the context menu:
+pref("browser.search.visualSearch.featureGate", false);
+// Network geolocation goes to googleapis.com; on Linux GeoClue answers instead
+// (geo.provider.use_geoclue).
+pref("geo.provider.network.url", "");
+// Default new tab shortcuts (YouTube among them): none. TopSitesFeed takes
+// them from Remote Settings unless useRemoteSetting is false, and only then
+// reads default.sites.
+pref("browser.topsites.useRemoteSetting", false);
+pref("browser.newtabpage.activity-stream.default.sites", ""); // defined-in: browser/extensions/newtab/lib/ActivityStream.sys.mjs "default.sites"
+// Safe Browsing is a Google service: off. uBlock Origin's malware lists
+// (addons.json) still block known malicious sites; there is no warning page
+// and no download check (docs/privacy.md).
+pref("browser.safebrowsing.malware.enabled", false);
+pref("browser.safebrowsing.phishing.enabled", false);
+pref("browser.safebrowsing.downloads.enabled", false);
+pref("browser.safebrowsing.downloads.remote.enabled", false);
+pref("dom.security.https_only_mode", true);
+// Applied on first run by patches/0102-etp-default-category.patch: Firefox
+// otherwise ignores a default value for this pref. Sticky, because libpref
+// drops a user value equal to the default (Pref::SetUserValue in
+// modules/libpref/Preferences.cpp), and the category code only acts on a
+// user value: without it, choosing "strict" would do nothing.
+sticky_pref("browser.contentblocking.category", "strict"); // defined-in: browser/components/protections/ContentBlockingPrefs.sys.mjs

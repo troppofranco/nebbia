@@ -142,8 +142,23 @@ impl Project {
         self.root.join(".cache")
     }
 
+    pub fn branding_dir(&self) -> PathBuf {
+        self.root.join("branding")
+    }
+
+    /// Nebbia's default preferences.
+    pub fn prefs_file(&self) -> PathBuf {
+        self.root.join("prefs").join("nebbia.js")
+    }
+
     pub fn patches_dir(&self) -> PathBuf {
         self.root.join("patches")
+    }
+
+    /// Objdir of a mozconfig, as set by its `MOZ_OBJDIR` line.
+    pub fn objdir(&self, mozconfig: &str) -> Result<PathBuf> {
+        self.mozconfig(mozconfig)?;
+        Ok(self.engine_dir().join(format!("obj-nb-{mozconfig}")))
     }
 
     pub fn mozconfig(&self, name: &str) -> Result<PathBuf> {

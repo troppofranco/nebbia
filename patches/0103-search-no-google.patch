@@ -1,0 +1,78 @@
+Nebbia: remove Google from the built-in search engines, DuckDuckGo default.
+
+De-Google is one of Nebbia's goals. Firefox's list of search engines and
+their defaults come from the search configuration (Remote Settings
+collection "search-config-v2", with a dump in services/settings/dumps):
+no pref can remove an engine or change the application default.
+
+withoutGoogle() filters the configuration in SearchEngineSelector, both
+when it is first read (#getConfiguration) and when Remote Settings updates
+it (_onConfigurationUpdated): the Google engine record is dropped, and
+wherever "google" is a default (globalDefault, specificDefaults, and their
+private-browsing variants) "ddg" takes its place. DuckDuckGo is in every
+region and locale, so it is always available. Everything else, including
+the user's own engines, works as in Firefox; a user can still add Google
+by hand.
+
+Only the v2 configuration is handled: browser.search.configV3.featureGate
+is false in Firefox 161. Revisit if Firefox switches to v3.
+
+Chrome JS only.
+
+diff --git a/toolkit/components/search/SearchEngineSelector.sys.mjs b/toolkit/components/search/SearchEngineSelector.sys.mjs
+index 8c2a5b4..71b5c4b 100644
+--- a/toolkit/components/search/SearchEngineSelector.sys.mjs
++++ b/toolkit/components/search/SearchEngineSelector.sys.mjs
+@@ -38,6 +38,34 @@ const lazy = XPCOMUtils.declareLazy({
+     }),
+ });
+ 
++/**
++ * Nebbia: removes Google from a search configuration and makes DuckDuckGo
++ * the default wherever Google was.
++ *
++ * @param {object[]} configuration
++ *   The records of the search configuration.
++ * @returns {object[]}
++ */
++function withoutGoogle(configuration) {
++  let replace = id => (id == "google" ? "ddg" : id);
++  return configuration
++    .filter(r => !(r.recordType == "engine" && r.identifier == "google"))
++    .map(r =>
++      r.recordType != "defaultEngines"
++        ? r
++        : {
++            ...r,
++            globalDefault: replace(r.globalDefault),
++            globalDefaultPrivate: replace(r.globalDefaultPrivate),
++            specificDefaults: r.specificDefaults?.map(d => ({
++              ...d,
++              default: replace(d.default),
++              defaultPrivate: replace(d.defaultPrivate),
++            })),
++          }
++    );
++}
++
+ /**
+  * SearchEngineSelector parses the JSON configuration for
+  * search engines and returns the applicable engines depending
+@@ -378,7 +406,7 @@ export class SearchEngineSelector {
+       // Now call this again.
+       return this.#getConfiguration(false);
+     }
+-    return result;
++    return withoutGoogle(result);
+   }
+ 
+   /**
+@@ -396,7 +424,7 @@ export class SearchEngineSelector {
+    *   The new configuration object
+    */
+   _onConfigurationUpdated({ data: { current } }) {
+-    this.#configuration = current;
++    this.#configuration = withoutGoogle(current);
+ 
+     if (lazy.SearchUtils.configV3FeatureGate) {
+       this.#selector.setSearchConfigV3(

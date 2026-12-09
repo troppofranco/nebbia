@@ -16,7 +16,7 @@ use anyhow::{Context, Result, bail, ensure};
 
 use crate::git::{Git, TOOL_EMAIL};
 use crate::project::{Project, SOURCE_HOSTS};
-use crate::{download, extract, hash};
+use crate::{addons, branding, download, extract};
 
 /// Untracked paths in `engine/` that build tooling creates.
 const ENGINE_EXCLUDES: &str = "\
@@ -62,36 +62,7 @@ fn ensure_tarball(project: &Project) -> Result<PathBuf> {
     let cache = project.cache_dir();
     fs::create_dir_all(&cache)?;
     let path = cache.join(up.tarball_name());
-
-    if path.is_file() {
-        eprintln!("Verifying cached {}", path.display());
-        if hash::sha256_file(&path)? == up.source.sha256 {
-            return Ok(path);
-        }
-        eprintln!("  hash mismatch: discarding the cached copy");
-        fs::remove_file(&path)?;
-    }
-
-    let part = path.with_extension("xz.part");
-    eprintln!("Downloading {}", up.source.url);
-    let got = download::download(&up.source.url, SOURCE_HOSTS, &part);
-    let got = match got {
-        Ok(h) => h,
-        Err(e) => {
-            let _ = fs::remove_file(&part);
-            return Err(e);
-        }
-    };
-    if got != up.source.sha256 {
-        let _ = fs::remove_file(&part);
-        bail!(
-            "SHA-256 mismatch for {}:\n  expected {}\n  got      {got}\nThe file was deleted.",
-            up.tarball_name(),
-            up.source.sha256
-        );
-    }
-    fs::rename(&part, &path)?;
-    eprintln!("  SHA-256 verified: {got}");
+    download::fetch_verified(&up.source.url, SOURCE_HOSTS, &up.source.sha256, &path)?;
     Ok(path)
 }
 
@@ -163,9 +134,17 @@ fn is_valid_patch_name(name: &str) -> bool {
 
 pub fn apply(project: &Project) -> Result<()> {
     let patches = list_patches(&project.patches_dir())?;
+    // Download before touching engine/, so a network error leaves it as is.
+    let addons = addons::fetch_all(project)?;
+    let prefs = project.prefs_file();
+    let extras = branding::Extras {
+        prefs: &prefs,
+        addons: &addons,
+    };
     let applied = apply_patches(
         &project.engine_dir(),
         &project.upstream.base_tag(),
+        Some((&project.branding_dir(), &extras)),
         &patches,
     )?;
     eprintln!(
@@ -175,10 +154,16 @@ pub fn apply(project: &Project) -> Result<()> {
     Ok(())
 }
 
-/// Resets `engine` to `base_tag` and applies `patches` in order, one commit
-/// each. Refuses to run if that would throw away work that is not in
-/// `patches/`.
-fn apply_patches(engine: &Path, base_tag: &str, patches: &[PathBuf]) -> Result<usize> {
+/// Resets `engine` to `base_tag`, installs the branding generated from
+/// `branding` and its extras (if given) as one commit, then applies `patches` in order, one
+/// commit each. Refuses to run if that would throw away work that is not in
+/// `branding/` or `patches/`.
+fn apply_patches(
+    engine: &Path,
+    base_tag: &str,
+    branding: Option<(&Path, &branding::Extras)>,
+    patches: &[PathBuf],
+) -> Result<usize> {
     let git = Git::open(engine)?;
     ensure!(
         git.has_ref(base_tag),
@@ -195,6 +180,22 @@ fn apply_patches(engine: &Path, base_tag: &str, patches: &[PathBuf]) -> Result<u
          first, or discard them with `nb-tool reset --discard-changes`."
     );
     git.run(["reset", "-q", "--hard", base_tag])?;
+
+    if let Some((src, extras)) = branding {
+        eprintln!(
+            "  installing branding into {}",
+            branding::ENGINE_BRANDING_DIR
+        );
+        branding::install(src, extras, engine)?;
+        git.run(["add", "--force", "--", branding::ENGINE_BRANDING_DIR])?;
+        git.run([
+            "commit",
+            "-q",
+            "--no-verify",
+            "-m",
+            "nb: branding (generated from branding/, prefs/ and addons.json)",
+        ])?;
+    }
 
     for patch in patches {
         let name = patch
@@ -344,13 +345,19 @@ diff --git a/hello.txt b/hello.txt
     #[test]
     fn applies_and_reapplies() {
         let (_dir, engine, patches) = engine_with_patches(&[("0001-greet.patch", GOOD)]);
-        assert_eq!(apply_patches(&engine, "upstream-1.0", &patches).unwrap(), 1);
+        assert_eq!(
+            apply_patches(&engine, "upstream-1.0", None, &patches).unwrap(),
+            1
+        );
         assert_eq!(
             fs::read_to_string(engine.join("hello.txt")).unwrap(),
             "hello nb\n"
         );
         // Running it again starts from the base, so it is idempotent.
-        assert_eq!(apply_patches(&engine, "upstream-1.0", &patches).unwrap(), 1);
+        assert_eq!(
+            apply_patches(&engine, "upstream-1.0", None, &patches).unwrap(),
+            1
+        );
         let git = Git::open(&engine).unwrap();
         assert_eq!(
             git.subjects_since("upstream-1.0").unwrap(),
@@ -364,7 +371,7 @@ diff --git a/hello.txt b/hello.txt
             engine_with_patches(&[("0001-greet.patch", GOOD), ("0002-broken.patch", CONFLICT)]);
         let err = format!(
             "{:#}",
-            apply_patches(&engine, "upstream-1.0", &patches).unwrap_err()
+            apply_patches(&engine, "upstream-1.0", None, &patches).unwrap_err()
         );
         assert!(err.contains("0002-broken.patch"), "{err}");
         assert!(err.contains("hello.txt"), "{err}");
@@ -381,7 +388,7 @@ diff --git a/hello.txt b/hello.txt
     fn refuses_to_drop_local_changes() {
         let (_dir, engine, patches) = engine_with_patches(&[("0001-greet.patch", GOOD)]);
         fs::write(engine.join("hello.txt"), "local edit\n").unwrap();
-        assert!(apply_patches(&engine, "upstream-1.0", &patches).is_err());
+        assert!(apply_patches(&engine, "upstream-1.0", None, &patches).is_err());
         assert_eq!(
             fs::read_to_string(engine.join("hello.txt")).unwrap(),
             "local edit\n"

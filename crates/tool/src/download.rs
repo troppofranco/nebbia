@@ -72,6 +72,43 @@ fn agent() -> ureq::Agent {
         .into()
 }
 
+/// Makes sure `path` holds the file at `url` with SHA-256 `sha256`: a
+/// cached copy with the right hash is reused, anything else is replaced by a
+/// fresh download, which is kept only if its hash matches.
+pub fn fetch_verified(url: &str, allowed_hosts: &[&str], sha256: &str, path: &Path) -> Result<()> {
+    let name = path
+        .file_name()
+        .context("download target has no file name")?
+        .to_string_lossy()
+        .into_owned();
+    if path.is_file() {
+        eprintln!("Verifying cached {name}");
+        if hash::sha256_file(path)? == sha256 {
+            return Ok(());
+        }
+        eprintln!("  hash mismatch: discarding the cached copy");
+        std::fs::remove_file(path)?;
+    }
+    let part = path.with_file_name(format!("{name}.part"));
+    eprintln!("Downloading {url}");
+    let got = match download(url, allowed_hosts, &part) {
+        Ok(h) => h,
+        Err(e) => {
+            let _ = std::fs::remove_file(&part);
+            return Err(e);
+        }
+    };
+    if got != sha256 {
+        let _ = std::fs::remove_file(&part);
+        bail!(
+            "SHA-256 mismatch for {name}:\n  expected {sha256}\n  got      {got}\nThe file was deleted."
+        );
+    }
+    std::fs::rename(&part, path)?;
+    eprintln!("  SHA-256 verified: {got}");
+    Ok(())
+}
+
 /// Downloads `url` to `dest` and returns the SHA-256 of what was written.
 /// The caller decides whether the hash is acceptable.
 pub fn download(url: &str, allowed_hosts: &[&str], dest: &Path) -> Result<String> {
