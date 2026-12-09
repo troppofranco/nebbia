@@ -31,6 +31,10 @@ about-mozilla-from-6-27                             about:mozilla quotes "The Bo
 recommended-theme-1                                 Firefox Color is a Mozilla web service
 addon-badge-recommended4                            Mozilla runs the Recommended Extensions programme on addons.mozilla.org (factual)
 discopane-intro3                                    Mozilla's recommendations; the pane is hidden (extensions.getAddons.showPane, prefs/nebbia.js)
+nebbia-connections-captive-portal                   Names the servers captive portal detection contacts (factual, Nebbia setting)
+nebbia-connections-push                             Names the servers Web Push connects to (factual, Nebbia setting)
+nebbia-connections-accounts                         Mozilla account is the name of the service (factual, Nebbia setting)
+nebbia-account-disabled-group                       Mozilla account is the name of the service (factual, Nebbia setting)
 
 ## Names of Mozilla services and products (brandings.ftl terms).
 -profiler-brand-name                                Firefox Profiler is a Mozilla web service (DevTools)

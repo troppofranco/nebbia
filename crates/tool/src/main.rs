@@ -6,6 +6,7 @@
 //! drives `mach`.
 
 mod addons;
+mod assets;
 mod audit;
 mod branding;
 mod download;
@@ -68,7 +69,8 @@ enum Cmd {
         opts: MachOpts,
     },
     /// Report user-visible strings that still say "Firefox" or "Mozilla"
-    /// and are not in branding/audit-allowlist.txt.
+    /// and are not in branding/audit-allowlist.txt, and images of engine/
+    /// that look branded and are not in branding/assets.txt.
     AuditBranding {
         /// Directories to scan (default: the dist/bin of the default
         /// mozconfig's objdir).
@@ -176,7 +178,10 @@ fn run(cli: Cli) -> Result<()> {
             };
             let allowlist =
                 allowlist.unwrap_or_else(|| project.branding_dir().join("audit-allowlist.txt"));
-            audit::run(&dirs, &allowlist)
+            let images = assets::audit(&project.branding_dir(), &project.engine_dir())?;
+            audit::run(&dirs, &allowlist)?;
+            anyhow::ensure!(images == 0, "branding audit failed: images not covered");
+            Ok(())
         }
         Cmd::CheckPrefs { file } => {
             let file = file.unwrap_or_else(|| project.prefs_file());

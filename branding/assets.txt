@@ -1,0 +1,107 @@
+# Images of the Firefox source that show Firefox's mascot or a Firefox or
+# Mozilla logo, and what `nb-tool apply` puts in their place (in the
+# branding commit, before the patches). `nb-tool audit-branding` fails on
+# any image whose file name contains kit-, fox, firefox, mozilla or mdn and
+# is not listed here, so a new upstream image cannot slip through.
+#
+# <engine path>  <replacement>  [<width>x<height> for raster targets]
+#   replacement: a file under branding/ (SVG), rendered to PNG when the
+#   target is a raster image (Gecko recognises the image by its content, not
+#   its extension); engine:<path> copies another engine file;
+#   keep followed by the reason leaves the file as it is.
+
+browser/base/content/kit-signed-out.svg  assets/illustration.svg
+browser/base/content/logos/firefox-enterprise.svg  logo.svg
+browser/base/content/logos/share-firefox.svg  assets/glyph.svg
+browser/components/aboutwelcome/assets/br-amo-fox-paint.svg  assets/illustration.svg
+browser/components/aboutwelcome/assets/br-backup-fox-in-box.svg  assets/illustration.svg
+browser/components/aboutwelcome/assets/br-backup-fox-outside-box.svg  assets/illustration.svg
+browser/components/aboutwelcome/assets/br-fxa-fox-mirror.svg  assets/illustration.svg
+browser/components/aboutwelcome/assets/br-gratitude-fox-rock.svg  assets/illustration.svg
+browser/components/aboutwelcome/assets/br-import-fox-house.svg  assets/illustration.svg
+browser/components/aboutwelcome/assets/br-kit-with-heart.svg  assets/illustration.svg
+browser/components/aboutwelcome/assets/br-migration-fox-juggle.svg  assets/illustration.svg
+browser/components/aboutwelcome/assets/br-set-default-fox-heart.svg  assets/illustration.svg
+browser/components/aboutwelcome/assets/fox-doodle-backup-restore.svg  assets/illustration.svg
+browser/components/aboutwelcome/assets/fox-doodle-waving.gif  assets/illustration.svg  220x173
+browser/components/aboutwelcome/assets/fox-doodle-tail.png  assets/illustration.svg  308x144
+browser/components/aboutwelcome/assets/fox-doodle-waving-static.png  assets/illustration.svg  157x125
+browser/components/aboutwelcome/assets/kit-sit-look-up.svg  assets/illustration.svg
+browser/components/aboutwelcome/assets/mr-kit-smart-window.svg  assets/illustration.svg
+browser/components/aiwindow/ui/assets/kit-meditating.svg  assets/illustration.svg
+browser/components/asrouter/content/assets/fox-with-box-on-cloud.svg  assets/illustration.svg
+browser/components/asrouter/content/assets/fox-with-checkmark.svg  assets/illustration.svg
+browser/components/asrouter/content/assets/fox-with-devices.svg  assets/illustration.svg
+browser/components/asrouter/content/assets/fox-with-locked-box.svg  assets/illustration.svg
+browser/components/asrouter/content/assets/fox-with-mobile.svg  assets/illustration.svg
+browser/components/asrouter/content/assets/fox-with-profiles.svg  assets/illustration.svg
+browser/components/asrouter/content/assets/kit-checkmark-flipped.svg  assets/illustration.svg
+browser/components/asrouter/content/assets/kit-checkmark.svg  assets/illustration.svg
+browser/components/asrouter/content/assets/kit-peek-bottom.svg  assets/blank.svg
+browser/components/asrouter/content/assets/kit-peek.svg  assets/blank.svg
+browser/components/asrouter/content/assets/smiling-fox-icon.svg  assets/illustration.svg
+browser/components/controlcenter/content/assets/fox-concern.svg  assets/illustration.svg
+browser/components/firefoxview/content/callout-tab-pickup-dark.svg  keep  generic icon, no mascot or logo
+browser/components/firefoxview/content/callout-tab-pickup.svg  keep  generic icon, no mascot or logo
+browser/components/firefoxview/content/empty-chat.svg  keep  generic icon, no mascot or logo
+browser/components/firefoxview/content/history-empty.svg  assets/illustration.svg
+browser/components/firefoxview/content/synced-tabs-empty.svg  assets/illustration.svg
+browser/components/firefoxview/content/synced-tabs-error.svg  assets/illustration.svg
+browser/components/firefoxview/content/view-chats.svg  keep  generic icon, no mascot or logo
+browser/components/firefoxview/content/view-recentlyclosed.svg  keep  generic icon, no mascot or logo
+browser/components/ipprotection/assets/cfr-mozilla-vpn-dark.svg  assets/illustration.svg
+browser/components/ipprotection/assets/cfr-mozilla-vpn-light.svg  assets/illustration.svg
+browser/components/ipprotection/assets/mozilla-vpn-promo.svg  assets/illustration.svg
+browser/components/preferences/more-from-mozilla-qr-code-simple.svg  keep  QR code of the More from Mozilla pane, which Nebbia hides
+browser/components/profiles/content/assets/kit-profiles-dark.svg  assets/illustration.svg
+browser/components/profiles/content/assets/kit-profiles-light.svg  assets/illustration.svg
+browser/components/topsites/content/tippytop/favicons/addons-mozilla.png  logo.svg  32x32
+browser/components/topsites/content/tippytop/images/addons-mozilla@2x.png  logo.svg  64x64
+browser/extensions/newtab/data/content/assets/firefox-mascot-prop-heart-dark-narrow.svg  assets/illustration.svg
+browser/extensions/newtab/data/content/assets/firefox-mascot-prop-heart-dark-responsive.svg  assets/illustration.svg
+browser/extensions/newtab/data/content/assets/firefox-mascot-prop-heart-dark.svg  assets/illustration.svg
+browser/extensions/newtab/data/content/assets/firefox-mascot-prop-heart-light-narrow.svg  assets/illustration.svg
+browser/extensions/newtab/data/content/assets/firefox-mascot-prop-heart-light-responsive.svg  assets/illustration.svg
+browser/extensions/newtab/data/content/assets/firefox-mascot-prop-heart-light.svg  assets/illustration.svg
+browser/extensions/newtab/data/content/assets/firefox-mascot-prop-paintbucket-rgb.svg  assets/illustration.svg
+browser/extensions/newtab/data/content/assets/firefox-motion-head-pop-up-no-bg.svg  assets/blank.svg
+browser/extensions/newtab/data/content/assets/firefox.svg  logo.svg
+browser/extensions/newtab/data/content/assets/highlights/firefox-mascot-prop-paintbucket-rgb.svg  assets/illustration.svg
+browser/extensions/newtab/data/content/assets/highlights/firefox-wallpaper-desktop-hills-light-rgb.svg  keep  landscape wallpaper, no mascot or logo
+browser/extensions/newtab/data/content/assets/kit-circle-animated.svg  assets/illustration.svg
+browser/extensions/newtab/data/content/assets/kit-in-circle.svg  assets/illustration.svg
+browser/extensions/newtab/data/content/assets/kit-stocks-watchlist.svg  assets/illustration.svg
+browser/extensions/newtab/data/content/assets/puzzle-fox.svg  assets/illustration.svg
+browser/extensions/newtab/data/content/assets/spaces-preview-kit-activity.png  assets/illustration.svg  581x373
+browser/extensions/newtab/data/content/assets/spaces-preview-kit-stories.png  assets/illustration.svg  554x384
+browser/extensions/newtab/data/content/assets/spaces-preview-kit-widgets.png  assets/illustration.svg  474x396
+browser/installer/linux/app/flatpak/files/share/icons/hicolor/symbolic/apps/org.mozilla.firefox-symbolic.svg  keep  Firefox's Flatpak files are not used; Nebbia's packaging is its own (Phase 7)
+browser/themes/shared/fxa/avatar-fox-circle.svg  engine:browser/themes/shared/fxa/avatar.svg
+browser/themes/shared/fxa/avatar-fox.svg  engine:browser/themes/shared/fxa/avatar.svg
+browser/themes/shared/icons/firefox-view.svg  keep  generic tab-list icon; only the file name says firefox
+browser/themes/shared/icons/window-firefox.svg  assets/glyph.svg
+browser/themes/shared/preferences/fox-ai.svg  assets/blank.svg
+browser/themes/shared/preferences/mdn-logo.svg  engine:toolkit/themes/shared/icons/info.svg
+browser/themes/shared/preferences/mozilla-16.svg  assets/glyph.svg
+browser/themes/shared/preferences/mozilla-logo.svg  engine:browser/themes/shared/fxa/avatar.svg
+browser/themes/shared/privatebrowsing/fox-tail.svg  assets/blank.svg
+browser/themes/shared/privatebrowsing/kit-pbw.svg  assets/illustration.svg
+browser/themes/shared/sidebar/firefox.svg  assets/glyph.svg
+browser/themes/shared/sidebar/foxy.svg  assets/illustration.svg
+browser/themes/shared/sidebar/kit-history-import.svg  assets/illustration.svg
+browser/themes/shared/sidebar/kit-page-history.svg  assets/illustration.svg
+browser/themes/shared/sidebar/kit-pinned-tabs-promo.svg  assets/illustration.svg
+browser/themes/shared/sidebar/kit-qr-tabs-devices-empty.svg  assets/illustration.svg
+browser/themes/shared/sidebar/kit-tabs-devices-error.svg  assets/illustration.svg
+browser/themes/shared/sidebar/kit-tabs-devices.svg  assets/illustration.svg
+toolkit/components/ml/content/mozilla-logo.webp  assets/blank.svg  200x200
+toolkit/components/satchel/megalist/content/icons/cpm-fox-illustration.svg  assets/illustration.svg
+toolkit/themes/shared/extensions/kit-addons.svg  assets/illustration.svg
+toolkit/themes/shared/extensions/kit-themes.svg  assets/illustration.svg
+toolkit/themes/shared/icons/mdn.svg  engine:toolkit/themes/shared/icons/info.svg
+toolkit/themes/shared/illustrations/kit-concerned.svg  assets/illustration.svg
+toolkit/themes/shared/illustrations/kit-confetti.svg  assets/illustration.svg
+toolkit/themes/shared/illustrations/kit-happy.svg  assets/illustration.svg
+toolkit/themes/shared/illustrations/kit-holding-lock.svg  assets/illustration.svg
+toolkit/themes/shared/illustrations/kit-in-circle.svg  assets/illustration.svg
+toolkit/themes/shared/illustrations/kit-sympathetic.svg  assets/illustration.svg

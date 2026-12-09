@@ -48,6 +48,9 @@ pref("browser.promo.relay.enabled", false);
 pref("signon.firefoxRelay.feature", "disabled");
 // UITour lets mozilla.org pages drive the browser UI.
 pref("browser.uitour.enabled", false);
+// No "make Nebbia your default browser" prompt at startup; the checkbox
+// stays in the settings.
+pref("browser.shell.checkDefaultBrowser", false);
 // Personalised extension recommendations in about:addons.
 pref("browser.discovery.enabled", false);
 pref("extensions.htmlaboutaddons.recommendations.enabled", false);
@@ -83,6 +86,12 @@ pref("network.connectivity-service.enabled", false);
 // DNS stays with the system resolver: no automatic DoH rollout. Choosing a
 // DoH provider is left to the user (Phase 3).
 pref("doh-rollout.disable-heuristics", true); // defined-in: toolkit/components/doh/DoHController.sys.mjs
+// DNS over HTTPS stays off (system DNS) until the user turns it on. The
+// providers offered in the settings replace Firefox's US ones: Quad9
+// (Switzerland, non-profit), Mullvad (Sweden) and DNS4EU (EU, unfiltered).
+// The list pref takes precedence over the Remote Settings one.
+pref("doh-rollout.provider-list", "[{\"uri\":\"https://dns.quad9.net/dns-query\",\"UIName\":\"Quad9\",\"id\":\"quad9\"},{\"uri\":\"https://dns.mullvad.net/dns-query\",\"UIName\":\"Mullvad\",\"id\":\"mullvad\"},{\"uri\":\"https://unfiltered.joindns4.eu/dns-query\",\"UIName\":\"DNS4EU\",\"id\":\"dns4eu\"}]"); // defined-in: toolkit/components/doh/DoHConfig.sys.mjs "provider-list"
+pref("network.trr.default_provider_uri", "https://dns.quad9.net/dns-query");
 
 // --- Accounts ---------------------------------------------------------------
 // Mozilla account and Sync are off by default; Phase 3 adds a switch.

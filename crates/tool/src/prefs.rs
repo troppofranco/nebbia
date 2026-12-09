@@ -62,10 +62,7 @@ pub fn parse(text: &str) -> Result<Vec<Pref>> {
             !name.is_empty() && !name.contains(char::is_whitespace),
             "line {n}: invalid pref name {name:?}"
         );
-        let (code, comment) = match rest.split_once("//") {
-            Some((code, comment)) => (code.trim(), Some(comment.trim())),
-            None => (rest.trim(), None),
-        };
+        let (code, comment) = split_comment(rest);
         ensure!(
             code.starts_with(',') && code.ends_with(");"),
             "line {n}: expected `pref(\"{name}\", value);`"
@@ -87,6 +84,25 @@ pub fn parse(text: &str) -> Result<Vec<Pref>> {
         });
     }
     Ok(prefs)
+}
+
+/// Splits a line at the first `//` that is not inside a string literal.
+fn split_comment(line: &str) -> (&str, Option<&str>) {
+    let mut in_string = false;
+    let mut escaped = false;
+    let bytes = line.as_bytes();
+    for i in 0..bytes.len() {
+        match bytes[i] {
+            _ if escaped => escaped = false,
+            b'\\' if in_string => escaped = true,
+            b'"' => in_string = !in_string,
+            b'/' if !in_string && bytes.get(i + 1) == Some(&b'/') => {
+                return (line[..i].trim(), Some(line[i + 2..].trim()));
+            }
+            _ => {}
+        }
+    }
+    (line.trim(), None)
 }
 
 fn parse_defined_in(spec: &str, name: &str) -> Result<(String, String)> {
@@ -184,13 +200,14 @@ pref("c.d", "x"); // why
 pref("as.showX", true); // defined-in: browser/as.mjs "showX"
 pref("e.f", 1); // defined-in: toolkit/e.mjs
 sticky_pref("g.h", "s");
+pref("i.j", "{\"u\":\"https://x\"}"); // defined-in: toolkit/i.mjs
 "#;
 
     #[test]
     fn parses_prefs_and_annotations() {
         let prefs = parse(PREFS).unwrap();
         let names: Vec<_> = prefs.iter().map(|p| p.name.as_str()).collect();
-        assert_eq!(names, ["a.b", "c.d", "as.showX", "e.f", "g.h"]);
+        assert_eq!(names, ["a.b", "c.d", "as.showX", "e.f", "g.h", "i.j"]);
         assert_eq!(prefs[1].defined_in, None);
         assert_eq!(
             prefs[2].defined_in,
@@ -199,6 +216,10 @@ sticky_pref("g.h", "s");
         assert_eq!(
             prefs[3].defined_in,
             Some(("toolkit/e.mjs".into(), "e.f".into()))
+        );
+        assert_eq!(
+            prefs[5].defined_in,
+            Some(("toolkit/i.mjs".into(), "i.j".into()))
         );
     }
 
@@ -226,6 +247,7 @@ sticky_pref("g.h", "s");
         write(STATIC_PREFS, "- name: c.d\n  type: bool\n");
         write("browser/as.mjs", "[\"showX\", {}]\n");
         write("toolkit/e.mjs", "const P = \"nope\";\n");
+        write("toolkit/i.mjs", "get(\"i.j\")\n");
         let prefs = parse(PREFS).unwrap();
         let missing: Vec<_> = missing(&prefs, e)
             .unwrap()

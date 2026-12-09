@@ -187,7 +187,7 @@ fn copy_tree(from: &Path, to: &Path) -> Result<()> {
 
 /// Renders `svg` fitted and centred in a transparent `w`×`h` PNG. Sources
 /// must not contain text, so the output never depends on installed fonts.
-fn render_png(svg: &[u8], w: u32, h: u32) -> Result<Vec<u8>> {
+pub(crate) fn render_png(svg: &[u8], w: u32, h: u32) -> Result<Vec<u8>> {
     let tree = usvg::Tree::from_data(svg, &usvg::Options::default(), &usvg::Resolvers::default())
         .context("parsing SVG")?;
     let size = tree.size();

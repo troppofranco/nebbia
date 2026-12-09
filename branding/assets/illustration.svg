@@ -1,0 +1,27 @@
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at https://mozilla.org/MPL/2.0/. -->
+<!-- Nebbia illustration: a pale sun over drifting fog. Original artwork; it
+     stands in for Firefox's mascot illustrations (see assets.txt). -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0" stop-color="#4E6FA3"/>
+      <stop offset="1" stop-color="#86BCC8"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FFF4DE"/>
+      <stop offset="1" stop-color="#FFF4DE" stop-opacity="0.6"/>
+    </radialGradient>
+    <clipPath id="frame">
+      <rect x="40" y="30" width="320" height="240" rx="120"/>
+    </clipPath>
+  </defs>
+  <rect x="40" y="30" width="320" height="240" rx="120" fill="url(#sky)"/>
+  <g clip-path="url(#frame)" stroke-linecap="round" fill="none">
+    <circle cx="262" cy="108" r="44" fill="url(#sun)"/>
+    <path d="M96 150 H272" stroke="#FFFFFF" stroke-opacity="0.92" stroke-width="30"/>
+    <path d="M70 200 H250" stroke="#FFFFFF" stroke-opacity="0.72" stroke-width="30"/>
+    <path d="M150 250 H330" stroke="#FFFFFF" stroke-opacity="0.58" stroke-width="30"/>
+  </g>
+</svg>

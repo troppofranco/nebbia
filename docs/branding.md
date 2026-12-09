@@ -12,6 +12,7 @@ Tutto è stato verificato sul sorgente di Firefox 161.0.1.
 | Vendor | Nebbia | `MOZ_APP_VENDOR` in `patches/0003-branding-app-vendor-ua.patch` |
 | Profilo (Linux) | `$XDG_CONFIG_HOME/nebbia/nebbia` (di solito `~/.config/nebbia/nebbia`) | vendor e nome dell'app; `MOZ_APP_PROFILE` resta vuoto, vedi sotto. Logica in `toolkit/xre/nsXREDirProvider.cpp` |
 | Icone, logo, wordmark | disegni originali | `branding/*.svg` |
+| Mascotte e loghi di Firefox e Mozilla nell'interfaccia | illustrazione neutra, glifo Nebbia, icone generiche | `branding/assets.txt`, `branding/assets/` (vedi sotto) |
 | URL "aggiornamenti manuali" | pagina Releases su GitHub | `branding/nebbia/pref/firefox-branding.js` |
 | Nomi delle funzioni locali | Screenshots, Translations, Suggestions, Home, Tab Overview, Labs | `patches/0001-branding-product-names.patch` |
 | "Firefox" scritto a mano | Nebbia (errori di rete) o Mozilla (programma "consigliati" di AMO) | `patches/0002-branding-hardcoded-strings.patch` |
@@ -49,6 +50,8 @@ branding/
 ├── wordmark-source.svg    scritta "Nebbia" come testo (Inter Display SemiBold, OFL)
 ├── wordmark.svg           la stessa, convertita in tracciati (generata)
 ├── audit-allowlist.txt    eccezioni motivate per audit-branding
+├── assets.txt             immagini di Firefox da sostituire, e con cosa
+├── assets/                illustrazione, glifo e immagine vuota sostitutivi
 └── nebbia/                file di testo della cartella di branding Gecko
 ```
 
@@ -59,7 +62,35 @@ branding/
    che su Linux non si vedono e verranno sostituite nella Fase 8);
 2. sovrappone `branding/nebbia/`;
 3. copia logo e wordmark e genera tutti i PNG (16–384 px) con `resvg`;
-4. registra il risultato come commit "nb: branding", prima delle patch.
+4. sostituisce le immagini elencate in `branding/assets.txt`;
+5. registra il risultato come commit "nb: branding", prima delle patch.
+
+### Immagini di Firefox
+
+Firefox 161 mostra la sua mascotte (la volpe) e i loghi di Firefox e
+Mozilla in molte pagine: impostazioni (scheda "browser predefinito",
+icona dell'account, voce "About"), about:addons, navigazione anonima,
+gestore password, nuova scheda, onboarding, barra laterale.
+`branding/assets.txt` elenca ogni file con il suo sostituto:
+
+| Cosa c'era | Cosa c'è | File |
+|---|---|---|
+| Illustrazioni con la mascotte | sole pallido sopra la nebbia | `branding/assets/illustration.svg` |
+| Glifo di Firefox in menu, barra laterale, impostazioni | glifo Nebbia (bande di nebbia in un cerchio, `context-fill`) | `branding/assets/glyph.svg` |
+| Logo di Firefox a colori | logo Nebbia | `branding/logo.svg` |
+| Logo "m" di Mozilla sull'account, avatar con la volpe | avatar generico di Gecko | `engine:browser/themes/shared/fxa/avatar.svg` |
+| Logo di MDN | icona "info" di Gecko | `engine:toolkit/themes/shared/icons/info.svg` |
+| Mascotte usata come decorazione che sporge dal riquadro (controlli IA, promozioni), coda di volpe della navigazione anonima, logo Mozilla dei modelli IA | niente | `branding/assets/blank.svg` |
+
+I file sostituiti restano allo stesso percorso, quindi nessuna patch deve
+cambiare i riferimenti. I PNG, WebP e GIF sono rigenerati come PNG della
+stessa dimensione: Gecko riconosce il formato dal contenuto. Alcune immagini
+restano (`keep` con il motivo): icone generiche con "firefox" solo nel nome,
+un paesaggio senza mascotte, il QR del pannello "More from Mozilla" che è
+nascosto, i file Flatpak di Firefox che non usiamo.
+
+Se un aggiornamento di Firefox sposta o rimuove un file elencato,
+`nb-tool apply` si ferma e chiede di aggiornare `assets.txt`.
 
 Per rigenerare il wordmark dopo aver modificato la sorgente:
 
@@ -79,6 +110,13 @@ i nomi di host (`mozilla.org`). Spegnere una funzione con una preferenza
 non cancella le sue stringhe dai file: quelle voci restano, con il motivo
 per cui non si vedono. Le voci marcate `[Phase N]` vanno riviste in quella
 fase; l'audit segnala le voci che non corrispondono più a niente.
+
+Lo stesso comando controlla le immagini di `engine/browser` e
+`engine/toolkit` (esclusi test, documentazione e le cartelle di branding di
+Firefox): fallisce se un'immagine ha nel nome `kit-`, `fox`, `firefox`,
+`mozilla` o `mdn` e non è in `branding/assets.txt`. Il controllo è sul nome
+del file, quindi non vede un logo salvato con un nome neutro: le immagini
+nuove di ogni aggiornamento vanno guardate anche a occhio (Fase 9).
 
 ## Italiano
 

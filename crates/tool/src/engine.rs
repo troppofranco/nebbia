@@ -16,7 +16,7 @@ use anyhow::{Context, Result, bail, ensure};
 
 use crate::git::{Git, TOOL_EMAIL};
 use crate::project::{Project, SOURCE_HOSTS};
-use crate::{addons, branding, download, extract};
+use crate::{addons, assets, branding, download, extract};
 
 /// Untracked paths in `engine/` that build tooling creates.
 const ENGINE_EXCLUDES: &str = "\
@@ -188,6 +188,13 @@ fn apply_patches(
         );
         branding::install(src, extras, engine)?;
         git.run(["add", "--force", "--", branding::ENGINE_BRANDING_DIR])?;
+        let replaced = assets::install(src, engine)?;
+        eprintln!("  replaced {} branded image(s)", replaced.len());
+        for chunk in replaced.chunks(100) {
+            let mut args = vec!["add", "--"];
+            args.extend(chunk.iter().map(String::as_str));
+            git.run(args)?;
+        }
         git.run([
             "commit",
             "-q",

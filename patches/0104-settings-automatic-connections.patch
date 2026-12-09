@@ -1,0 +1,165 @@
+Nebbia: settings switches for the services that connect on their own.
+
+Nebbia turns off captive portal detection and Mozilla account/Sync, and
+keeps the Web Push connection (prefs/nebbia.js). Firefox has no settings
+for these three: they could only be changed from about:config. This adds
+an "Automatic connections" group to Privacy and security, built with
+Firefox's declarative settings (SettingGroupManager, Preferences.addSetting):
+
+- captive portal detection: network.captive-portal-service.enabled, and
+  network.connectivity-service.enabled with it (same detection server);
+  both take effect immediately (nsIOService and the connectivity service
+  observe them);
+- Web Push: dom.push.connection.enabled, observed by PushService, so the
+  connection opens or closes immediately;
+- Mozilla account and Sync: identity.fxaccounts.enabled, read at startup,
+  so it asks for a restart like the private-browsing setting does, and
+  reverts if the user cancels.
+
+Each description says where the service connects, matching
+net/allowlist.txt. The account pane's "unavailable" text now points to
+the switch. Strings are in browser/preferences/nebbia.ftl.
+
+Chrome JS and Fluent only.
+
+diff --git a/browser/components/preferences/config/account-sync.mjs b/browser/components/preferences/config/account-sync.mjs
+index ba733ba019..acc68f5c34 100644
+--- a/browser/components/preferences/config/account-sync.mjs
++++ b/browser/components/preferences/config/account-sync.mjs
+@@ -853,7 +853,7 @@ SettingGroupManager.registerGroups({
+       {
+         id: "fxaAccountDisabled",
+         control: "moz-fieldset",
+-        l10nId: "account-disabled-group",
++        l10nId: "nebbia-account-disabled-group",
+         iconSrc: "chrome://browser/skin/preferences/mozilla-logo.svg",
+         supportPage: "managed-browser-firefox",
+         headingLevel: 2,
+diff --git a/browser/components/preferences/config/privacy.mjs b/browser/components/preferences/config/privacy.mjs
+index bdcbd11cd7..8e07ffacee 100644
+--- a/browser/components/preferences/config/privacy.mjs
++++ b/browser/components/preferences/config/privacy.mjs
+@@ -4365,3 +4365,68 @@ Preferences.addSetting({
+     Glean.privacyUiFppClick.menu.record({ value });
+   },
+ });
++
++// Nebbia: services that connect on their own, off or on by user choice.
++Preferences.addAll([
++  { id: "network.captive-portal-service.enabled", type: "bool" },
++  { id: "network.connectivity-service.enabled", type: "bool" },
++  { id: "dom.push.connection.enabled", type: "bool" },
++  { id: "identity.fxaccounts.enabled", type: "bool" },
++]);
++
++Preferences.addSetting({
++  id: "nebbiaCaptivePortal",
++  pref: "network.captive-portal-service.enabled",
++  onUserChange(value) {
++    // The connectivity service shares the detection server and is only
++    // useful together with captive portal detection.
++    Services.prefs.setBoolPref("network.connectivity-service.enabled", value);
++  },
++});
++
++Preferences.addSetting({
++  id: "nebbiaPush",
++  pref: "dom.push.connection.enabled",
++});
++
++let nebbiaRevertingAccounts = false;
++Preferences.addSetting({
++  id: "nebbiaAccounts",
++  pref: "identity.fxaccounts.enabled",
++  async onUserChange(value, _, setting) {
++    if (nebbiaRevertingAccounts) {
++      return;
++    }
++    let buttonIndex = await confirmRestartPrompt(value, 1, true, false);
++    if (buttonIndex == CONFIRM_RESTART_PROMPT_RESTART_NOW) {
++      Services.startup.quit(
++        Ci.nsIAppStartup.eAttemptQuit | Ci.nsIAppStartup.eRestart
++      );
++      return;
++    }
++    nebbiaRevertingAccounts = true;
++    setting.value = !value;
++    nebbiaRevertingAccounts = false;
++  },
++});
++
++SettingGroupManager.registerGroups({
++  nebbiaConnections: {
++    l10nId: "nebbia-connections-group",
++    headingLevel: 2,
++    items: [
++      {
++        id: "nebbiaCaptivePortal",
++        l10nId: "nebbia-connections-captive-portal",
++      },
++      {
++        id: "nebbiaPush",
++        l10nId: "nebbia-connections-push",
++      },
++      {
++        id: "nebbiaAccounts",
++        l10nId: "nebbia-connections-accounts",
++      },
++    ],
++  },
++});
+diff --git a/browser/components/preferences/preferences.js b/browser/components/preferences/preferences.js
+index df1663c5a7..7fb76f26ca 100644
+--- a/browser/components/preferences/preferences.js
++++ b/browser/components/preferences/preferences.js
+@@ -453,6 +453,7 @@ const CONFIG_PANES = Object.freeze({
+       "history2",
+       "nonTechnicalPrivacy2",
+       "dnsOverHttps",
++      "nebbiaConnections",
+       "connectionLink",
+     ],
+     module: "chrome://browser/content/preferences/config/privacy.mjs",
+diff --git a/browser/components/preferences/preferences.xhtml b/browser/components/preferences/preferences.xhtml
+index a91a2b0efd..1b5e6135d0 100644
+--- a/browser/components/preferences/preferences.xhtml
++++ b/browser/components/preferences/preferences.xhtml
+@@ -45,6 +45,7 @@
+     <!-- Used by fontbuilder.js -->
+   <link rel="localization" href="browser/preferences/fonts.ftl"/>
+   <link rel="localization" href="browser/preferences/moreFromMozilla.ftl"/>
++  <link rel="localization" href="browser/preferences/nebbia.ftl"/>
+   <link rel="localization" href="browser/preferences/preferences.ftl"/>
+   <link rel="localization" href="toolkit/branding/brandings.ftl"/>
+   <link rel="localization" href="toolkit/firefoxlabs/features.ftl"/>
+diff --git a/browser/locales/en-US/browser/preferences/nebbia.ftl b/browser/locales/en-US/browser/preferences/nebbia.ftl
+new file mode 100644
+index 0000000000..44fc7bae87
+--- /dev/null
++++ b/browser/locales/en-US/browser/preferences/nebbia.ftl
+@@ -0,0 +1,25 @@
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this
++# file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++## Nebbia: settings for the services that connect on their own.
++
++nebbia-connections-group =
++    .label = Automatic connections
++    .description = These services connect to the internet on their own, even when you are not visiting a site. { -brand-short-name } keeps the ones you need and tells you where they connect.
++
++nebbia-connections-captive-portal =
++    .label = Detect Wi-Fi networks that need a login page
++    .description = Useful in hotels, airports and trains. Loads a test page from Mozilla’s servers each time you connect to a network.
++
++nebbia-connections-push =
++    .label = Receive notifications from websites when they are closed
++    .description = Keeps a connection open to Mozilla’s push server. Websites still need your permission to send notifications.
++
++nebbia-connections-accounts =
++    .label = Enable Mozilla account and Sync
++    .description = Lets you sign in and sync bookmarks, passwords and tabs through Mozilla’s servers, end-to-end encrypted. Requires a restart.
++
++nebbia-account-disabled-group =
++    .label = Account
++    .description = Mozilla account and Sync are turned off. You can turn them on in Privacy and security, under Automatic connections.

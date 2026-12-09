@@ -1,0 +1,151 @@
+Nebbia: no service key rows in about:support.
+
+about:support lists "Google Location Service Key", "Google Safebrowsing
+Key" and "Mozilla Location Service Key", each "Missing" in Nebbia. None
+of these services is used: Safe Browsing and network geolocation are off
+(prefs/nebbia.js, no Google services), and Mozilla's location service has
+been shut down. The rows only advertise services Nebbia does not have.
+
+This removes the three rows from aboutSupport.xhtml and the code that
+fills them in aboutSupport.js. Troubleshoot.sys.mjs still reports the key
+state in the raw data ("Copy raw data"), so nothing else changes. The
+browser test now checks that the rows are gone.
+
+Chrome JS and markup only.
+
+diff --git a/browser/base/content/test/browser-about/browser_aboutSupport.js b/browser/base/content/test/browser-about/browser_aboutSupport.js
+index b9bae8fcf6..5784bd79a0 100644
+--- a/browser/base/content/test/browser-about/browser_aboutSupport.js
++++ b/browser/base/content/test/browser-about/browser_aboutSupport.js
+@@ -16,61 +16,18 @@ ChromeUtils.defineESModuleGetters(this, {
+   sinon: "resource://testing-common/Sinon.sys.mjs",
+ });
+ 
+-add_task(async function () {
++add_task(async function test_no_service_key_rows() {
+   await BrowserTestUtils.withNewTab(
+     { gBrowser, url: "about:support" },
+     async function (browser) {
+-      let keyLocationServiceGoogleStatus = await SpecialPowers.spawn(
+-        browser,
+-        [],
+-        async function () {
+-          let textBox = content.document.getElementById(
+-            "key-location-service-google-box"
+-          );
+-          await ContentTaskUtils.waitForCondition(
+-            () => content.document.l10n.getAttributes(textBox).id,
+-            "Google location service API key status loaded"
+-          );
+-          return content.document.l10n.getAttributes(textBox).id;
+-        }
+-      );
+-      ok(
+-        keyLocationServiceGoogleStatus,
+-        "Google location service API key status shown"
+-      );
+-
+-      let keySafebrowsingGoogleStatus = await SpecialPowers.spawn(
+-        browser,
+-        [],
+-        async function () {
+-          let textBox = content.document.getElementById(
+-            "key-safebrowsing-google-box"
+-          );
+-          await ContentTaskUtils.waitForCondition(
+-            () => content.document.l10n.getAttributes(textBox).id,
+-            "Google Safebrowsing API key status loaded"
+-          );
+-          return content.document.l10n.getAttributes(textBox).id;
+-        }
+-      );
+-      ok(
+-        keySafebrowsingGoogleStatus,
+-        "Google Safebrowsing API key status shown"
+-      );
+-
+-      let keyMozillaStatus = await SpecialPowers.spawn(
+-        browser,
+-        [],
+-        async function () {
+-          let textBox = content.document.getElementById("key-mozilla-box");
+-          await ContentTaskUtils.waitForCondition(
+-            () => content.document.l10n.getAttributes(textBox).id,
+-            "Mozilla API key status loaded"
+-          );
+-          return content.document.l10n.getAttributes(textBox).id;
+-        }
++      let found = await SpecialPowers.spawn(browser, [], () =>
++        [
++          "key-location-service-google-box",
++          "key-safebrowsing-google-box",
++          "key-mozilla-box",
++        ].filter(id => content.document.getElementById(id))
+       );
+-      ok(keyMozillaStatus, "Mozilla API key status shown");
++      Assert.deepEqual(found, [], "No service key rows in about:support");
+     }
+   );
+ });
+diff --git a/toolkit/content/aboutSupport.js b/toolkit/content/aboutSupport.js
+index bf5cd7ae08..092d56c0c8 100644
+--- a/toolkit/content/aboutSupport.js
++++ b/toolkit/content/aboutSupport.js
+@@ -215,25 +215,6 @@ var snapshotFormatters = {
+       $("policies-status-row").hidden = true;
+     }
+ 
+-    let keyLocationServiceGoogleFound = data.keyLocationServiceGoogleFound
+-      ? "found"
+-      : "missing";
+-    document.l10n.setAttributes(
+-      $("key-location-service-google-box"),
+-      keyLocationServiceGoogleFound
+-    );
+-
+-    let keySafebrowsingGoogleFound = data.keySafebrowsingGoogleFound
+-      ? "found"
+-      : "missing";
+-    document.l10n.setAttributes(
+-      $("key-safebrowsing-google-box"),
+-      keySafebrowsingGoogleFound
+-    );
+-
+-    let keyMozillaFound = data.keyMozillaFound ? "found" : "missing";
+-    document.l10n.setAttributes($("key-mozilla-box"), keyMozillaFound);
+-
+     $("safemode-box").textContent = data.safeMode;
+ 
+     const formatHumanReadableBytes = (elem, bytes) => {
+diff --git a/toolkit/content/aboutSupport.xhtml b/toolkit/content/aboutSupport.xhtml
+index b950f88e2b..24710f0f4c 100644
+--- a/toolkit/content/aboutSupport.xhtml
++++ b/toolkit/content/aboutSupport.xhtml
+@@ -253,27 +253,6 @@
+             </td>
+           </tr>
+ 
+-          <tr>
+-            <th class="column" data-l10n-id="app-basics-location-service-key-google"/>
+-
+-            <td id="key-location-service-google-box">
+-            </td>
+-          </tr>
+-
+-          <tr>
+-            <th class="column" data-l10n-id="app-basics-safebrowsing-key-google"/>
+-
+-            <td id="key-safebrowsing-google-box">
+-            </td>
+-          </tr>
+-
+-          <tr>
+-            <th class="column" data-l10n-id="app-basics-key-mozilla"/>
+-
+-            <td id="key-mozilla-box">
+-            </td>
+-          </tr>
+-
+           <tr>
+             <th class="column" data-l10n-id="app-basics-safe-mode"/>
+ 

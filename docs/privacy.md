@@ -37,9 +37,9 @@ funzioni citati sono quelli del sorgente.
 | Google tra i motori di ricerca integrati; predefinito DuckDuckGo | filtro sulla configurazione della ricerca (JS di chrome); l'utente può aggiungere Google a mano | `patches/0103-search-no-google.patch` |
 | Rilevamento del paese via rete | `browser.region.network.url` vuoto (`Region.sys.mjs` salta la richiesta) | `prefs/nebbia.js` |
 | Prefetch e connessioni speculative | preferenze | `prefs/nebbia.js` |
-| Captive portal e test di connettività | preferenze (interruttore nella Fase 3) | `prefs/nebbia.js` |
-| Rollout automatico di DoH | `doh-rollout.disable-heuristics`; resta il DNS di sistema | `prefs/nebbia.js` |
-| Account Mozilla / Sync | `identity.fxaccounts.enabled` (riattivabile, interruttore nella Fase 3) | `prefs/nebbia.js` |
+| Captive portal e test di connettività | preferenze; interruttore in Privacy e sicurezza → Automatic connections | `prefs/nebbia.js`, `patches/0104-…` |
+| Rollout automatico di DoH | `doh-rollout.disable-heuristics`; resta il DNS di sistema. Se l'utente attiva DoH, i provider proposti sono Quad9, Mullvad e DNS4EU (`docs/settings.md`) | `prefs/nebbia.js` |
+| Account Mozilla / Sync | `identity.fxaccounts.enabled`; interruttore in Privacy e sicurezza → Automatic connections | `prefs/nebbia.js`, `patches/0104-…` |
 | Funzioni AI (chatbot, anteprime, gruppi intelligenti) | `browser.ml.*`; le traduzioni locali non usano quel motore e restano | `prefs/nebbia.js` |
 | Safe Browsing (servizio di Google) | `browser.safebrowsing.{malware,phishing,downloads,downloads.remote}.enabled` | `prefs/nebbia.js` |
 | Ricerca di immagini con Google Lens | `browser.search.visualSearch.featureGate` | `prefs/nebbia.js` |

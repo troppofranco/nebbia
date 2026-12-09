@@ -1,0 +1,97 @@
+Nebbia: show that Safe Browsing is off instead of offering it.
+
+Nebbia turns Safe Browsing off (prefs/nebbia.js): it is a Google service,
+and without Google's API key its lists are never downloaded anyway
+(SafeBrowsing.sys.mjs clears the update URLs). The settings would still
+show "Block dangerous and deceptive content": ticking it would do
+nothing, a false sense of safety. The privacy status card would also
+count it as an issue and urge the user to turn it back on.
+
+This replaces the checkboxes of the browsingProtection group with a
+message saying what protects the user instead (uBlock Origin's malware
+lists, as long as it stays installed) and what does not (downloads are
+not checked), and removes warningSafeBrowsing from SECURITY_WARNINGS.
+The Safe Browsing settings themselves are untouched, so about:config
+still works.
+
+Chrome JS and Fluent only.
+
+diff --git a/browser/components/preferences/config/privacy.mjs b/browser/components/preferences/config/privacy.mjs
+index 8e07ffacee..67330d1e6f 100644
+--- a/browser/components/preferences/config/privacy.mjs
++++ b/browser/components/preferences/config/privacy.mjs
+@@ -616,32 +616,15 @@ SettingGroupManager.registerGroups({
+     ],
+   },
+   browsingProtection: {
+-    l10nId: "browsing-protection-group2",
++    l10nId: "nebbia-browsing-protection-group",
+     headingLevel: 2,
+     items: [
+       {
+-        id: "enableSafeBrowsing",
+-        l10nId: "security-enable-safe-browsing",
+-        supportPage: "phishing-malware",
+-        control: "moz-checkbox",
+-        items: [
+-          {
+-            id: "blockDownloads",
+-            l10nId: "security-block-downloads",
+-          },
+-          {
+-            id: "blockUncommonUnwanted",
+-            l10nId: "security-block-uncommon-software",
+-          },
+-        ],
+-      },
+-      {
+-        id: "safeBrowsingWarningMessageBox",
+-        l10nId: "security-safe-browsing-warning",
++        id: "nebbiaSafeBrowsingOff",
++        l10nId: "nebbia-safe-browsing-off",
+         control: "moz-message-bar",
+         controlAttrs: {
+-          type: "warning",
+-          dismissable: true,
++          type: "info",
+           role: "status",
+         },
+       },
+@@ -1946,10 +1929,6 @@ if (SECURITY_PRIVACY_STATUS_CARD_ENABLED) {
+       l10nId: "security-privacy-issue-warning-extension-install",
+       id: "warningExtensionInstall",
+     },
+-    {
+-      l10nId: "security-privacy-issue-warning-safe-browsing",
+-      id: "warningSafeBrowsing",
+-    },
+     {
+       l10nId: "security-privacy-issue-warning-doh2",
+       id: "warningDoH",
+@@ -4366,6 +4345,9 @@ Preferences.addSetting({
+   },
+ });
+ 
++// Nebbia: Safe Browsing is off, so its checkboxes would do nothing.
++Preferences.addSetting({ id: "nebbiaSafeBrowsingOff" });
++
+ // Nebbia: services that connect on their own, off or on by user choice.
+ Preferences.addAll([
+   { id: "network.captive-portal-service.enabled", type: "bool" },
+diff --git a/browser/locales/en-US/browser/preferences/nebbia.ftl b/browser/locales/en-US/browser/preferences/nebbia.ftl
+index 44fc7bae87..50a8badf50 100644
+--- a/browser/locales/en-US/browser/preferences/nebbia.ftl
++++ b/browser/locales/en-US/browser/preferences/nebbia.ftl
+@@ -23,3 +23,12 @@ nebbia-connections-accounts =
+ nebbia-account-disabled-group =
+     .label = Account
+     .description = Mozilla account and Sync are turned off. You can turn them on in Privacy and security, under Automatic connections.
++
++## Nebbia: protection from dangerous sites.
++
++nebbia-browsing-protection-group =
++    .label = Dangerous sites and downloads
++    .description = { -brand-short-name } does not use the Safe Browsing service.
++
++nebbia-safe-browsing-off =
++    .message = uBlock Origin, included with { -brand-short-name }, blocks known malicious sites with its malware lists while it stays installed. Downloaded files are not checked.
