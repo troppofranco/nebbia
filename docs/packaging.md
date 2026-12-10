@@ -58,12 +58,15 @@ Tutte sono state fatte a mano, non dal workflow:
   runner standard di GitHub non basta (vedi `NEBBIA_RELEASE_RUNNER` in
   `.github/workflows/release.yml`). Niente LTO né PGO: un po' più lenta di
   Firefox ufficiale, stesse funzioni;
-- **non firmata con minisign**: `keys/nebbia-release.pub` è ancora un
-  segnaposto, perché la chiave segreta va generata dal proprietario del
-  progetto (`minisign -G`, [updates.md](updates.md)). Senza firma
-  `nebbia-updater` rifiuta il pacchetto, quindi chi usa il tarball aggiorna
-  a mano. Il workflow di release, finché la chiave manca, si ferma al primo
-  passo;
+- **firma:** 162.0-1 e 162.0-2 non sono firmate. La chiave della release
+  (`keys/nebbia-release.pub`, Ed25519) è stata generata dopo la 162.0-3, e la
+  firma della 162.0-3 (`.minisig`) è stata aggiunta alla release in un
+  secondo momento. Da allora il controllo degli aggiornamenti delle versioni
+  installate trova la release e mostra la notifica. Gli updater della
+  162.0-1, 162.0-2 e 162.0-3 hanno però dentro il segnaposto al posto della
+  chiave, quindi rifiutano l'installazione automatica: chi usa il tarball
+  aggiorna a mano un'ultima volta. Dalla release successiva l'updater ha la
+  chiave vera;
 - integrità: `SHA256SUMS` nella release, e lo SHA-256 del tarball scritto
   nel PKGBUILD.
 

@@ -48,14 +48,22 @@ servire un pacchetto vecchio, firmato e vulnerabile, al posto di uno nuovo
 
 ### Generare la chiave (da fare una volta, a mano)
 
-`keys/nebbia-release.pub` contiene per ora un segnaposto: un updater compilato
-così rifiuta ogni aggiornamento con un messaggio chiaro, e la pipeline di
-release fallisce al passo di verifica. La chiave la genera il maintainer, su
-una macchina sua, e la parte segreta non entra mai nel repository:
+La chiave è stata generata il 10 dicembre 2026 (Ed25519, ID
+`4EBCFC79EA406F30`). Prima `keys/nebbia-release.pub` era un segnaposto: un
+updater compilato così rifiuta ogni aggiornamento con un messaggio chiaro, ed
+è il caso delle release fino alla 162.0-3. La chiave la genera il maintainer,
+su una macchina sua, e la parte segreta non entra mai nel repository:
 
 ```sh
-minisign -G -p keys/nebbia-release.pub -s ~/.minisign/nebbia-release.key
+rm keys/nebbia-release.pub
+minisign -G -E -p keys/nebbia-release.pub -s ~/.minisign/nebbia-release.key
 ```
+
+Il segnaposto va tolto prima: `minisign -G` non sovrascrive un file che
+esiste. `-E` serve con minisign 2.0, che altrimenti crea una chiave
+post-quantistica (SLH-DSA) che `nebbia-updater` (crate `minisign-verify`,
+solo Ed25519) non sa leggere. Le versioni 0.x creano già chiavi Ed25519 e non
+hanno `-E`.
 
 1. scegliere una password robusta e conservare la chiave segreta e la
    password in due posti diversi (un password manager e un backup offline);
