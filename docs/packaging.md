@@ -6,7 +6,7 @@ Ogni release porta `nebbia-bin-<versione>-<n>-x86_64.pkg.tar.zst`, fatto con
 `packaging/arch/PKGBUILD` dal tarball della stessa release:
 
 ```sh
-sudo pacman -U nebbia-bin-162.0-2-x86_64.pkg.tar.zst
+sudo pacman -U nebbia-bin-162.0-3-x86_64.pkg.tar.zst
 ```
 
 - installa in `/opt/nebbia`, con `/usr/bin/nebbia`, la voce di menu
@@ -26,14 +26,14 @@ tooling shell nel repository", perché è il formato che pacman richiede.
 Per rifarlo da un tarball locale (fuori dal repository):
 
 ```sh
-mkdir /tmp/nebbia-pkg && cp packaging/arch/* dist/nebbia-162.0-2-linux-x86_64.tar.xz /tmp/nebbia-pkg/
+mkdir /tmp/nebbia-pkg && cp packaging/arch/* dist/nebbia-162.0-3-linux-x86_64.tar.xz /tmp/nebbia-pkg/
 cd /tmp/nebbia-pkg && makepkg -f
 ```
 
 `makepkg` usa il file locale se ha lo stesso nome dell'URL di `source`, e ne
 verifica lo SHA-256 scritto nel PKGBUILD.
 
-## Le release 162.0-1 e 162.0-2
+## Le release 162.0-1, 162.0-2 e 162.0-3
 
 **162.0-1 non va usata.** Il pacchetto non conteneva `prefs/nebbia.js`:
 `mach package` copia solo i file elencati in
@@ -50,7 +50,7 @@ e `location.services.mozilla.com`. La 162.0-2 corregge con
 nell'interfaccia si fanno sul pacchetto estratto (`--binary`), non su
 `dist/bin`.
 
-Entrambe sono state fatte a mano, non dal workflow:
+Tutte sono state fatte a mano, non dal workflow:
 
 - build con `mozconfigs/linux-dev` (ottimizzata, `--enable-optimize`, senza
   simboli di debug) invece di `linux-release`: il link con LTO di libxul
