@@ -13,7 +13,7 @@ Regole:
   un modulo JS di chrome, usa quelli;
 - i numeri sono raggruppati per tema: `00xx` branding, `01xx` debloat,
   privacy e anti-fingerprinting (con le loro impostazioni), `02xx`
-  interfaccia, temi e mod, `07xx` aggiornamenti.
+  interfaccia, temi e mod, `07xx` aggiornamenti e pacchetti.
 
 Per creare una patch, modifica `engine/` e lancia
 `git -C engine diff > patches/NNNN-nome.patch` (con `git add -N` per i file

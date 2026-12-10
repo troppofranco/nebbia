@@ -11,17 +11,19 @@ Impostazioni → Privacy e sicurezza → **Fingerprinting protection**
 
 | Livello | Preferenze | Cosa fa | Costo |
 |---|---|---|---|
-| **Standard** (predefinito) | `privacy.fingerprintingProtection` e `.pbmode` a true, accese dalla protezione antitracciamento Strict (`fpp,fppPrivate` in `browser.contentblocking.features.strict`) | Fingerprinting Protection (FPP): randomizza la lettura del canvas, limita i font visibili, nasconde alcune proprietà di schermo e hardware. Le eccezioni di compatibilità arrivano da Remote Settings (`privacy.fingerprintingProtection.remoteOverrides.enabled`) | quasi nessuno |
-| **Strict** | in più `privacy.resistFingerprinting` | Resist Fingerprinting (RFP), quello del Tor Browser: fuso orario UTC (`Atlantic/Reykjavik`), schema colori chiaro, schermo uguale alla finestra, dimensioni delle nuove finestre arrotondate, timer meno precisi | ore sbagliate sui siti, niente tema scuro dei siti, qualche sito diverso |
+| **Standard** | `privacy.fingerprintingProtection` e `.pbmode` a true, accese dalla protezione antitracciamento Strict (`fpp,fppPrivate` in `browser.contentblocking.features.strict`) | Fingerprinting Protection (FPP): randomizza la lettura del canvas, limita i font visibili, nasconde alcune proprietà di schermo e hardware. Le eccezioni di compatibilità arrivano da Remote Settings (`privacy.fingerprintingProtection.remoteOverrides.enabled`) | quasi nessuno |
+| **Strict** (predefinito) | in più `privacy.resistFingerprinting` | Resist Fingerprinting (RFP), quello del Tor Browser: fuso orario UTC (`Atlantic/Reykjavik`), schema colori chiaro, schermo uguale alla finestra, dimensioni delle nuove finestre arrotondate, timer meno precisi | ore sbagliate sui siti, niente tema scuro dei siti, qualche sito diverso |
 | **Maximum** | in più `privacy.resistFingerprinting.letterboxing` e `webgl.disabled` | margini grigi attorno alla pagina, così la dimensione della finestra non identifica; niente WebGL | mappe, grafica 3D, alcuni giochi non funzionano |
 
 Il livello non è salvato da nessuna parte: le impostazioni lo ricavano dalle
 tre preferenze, quindi una modifica da about:config si vede anche lì. Una
 combinazione diversa (per esempio RFP con WebGL acceso) appare come Strict.
 
-Standard è il predefinito perché RFP rompe siti comuni (orari, tema scuro) e
-un browser che rompe le abitudini viene abbandonato o configurato a caso. Chi
-vuole di più ha due clic, con il costo scritto accanto.
+Strict, il livello di mezzo, è il predefinito da Nebbia 162.0-2 (scelta del
+progetto): RFP protegge molto più di FPP, e Maximum costa troppo (mappe,
+grafica 3D). Il prezzo è quello scritto in tabella: i siti vedono l'ora UTC,
+non vedono il tema scuro e qualcuno si comporta diversamente. Chi lo trova
+scomodo torna a Standard con un clic.
 
 ## WebRTC
 

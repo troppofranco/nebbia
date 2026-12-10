@@ -6,7 +6,7 @@ Ogni release porta `nebbia-bin-<versione>-<n>-x86_64.pkg.tar.zst`, fatto con
 `packaging/arch/PKGBUILD` dal tarball della stessa release:
 
 ```sh
-sudo pacman -U nebbia-bin-162.0-1-x86_64.pkg.tar.zst
+sudo pacman -U nebbia-bin-162.0-2-x86_64.pkg.tar.zst
 ```
 
 - installa in `/opt/nebbia`, con `/usr/bin/nebbia`, la voce di menu
@@ -26,16 +26,31 @@ tooling shell nel repository", perché è il formato che pacman richiede.
 Per rifarlo da un tarball locale (fuori dal repository):
 
 ```sh
-mkdir /tmp/nebbia-pkg && cp packaging/arch/* dist/nebbia-162.0-1-linux-x86_64.tar.xz /tmp/nebbia-pkg/
+mkdir /tmp/nebbia-pkg && cp packaging/arch/* dist/nebbia-162.0-2-linux-x86_64.tar.xz /tmp/nebbia-pkg/
 cd /tmp/nebbia-pkg && makepkg -f
 ```
 
 `makepkg` usa il file locale se ha lo stesso nome dell'URL di `source`, e ne
 verifica lo SHA-256 scritto nel PKGBUILD.
 
-## La release 162.0-1
+## Le release 162.0-1 e 162.0-2
 
-La prima release è stata fatta a mano, non dal workflow:
+**162.0-1 non va usata.** Il pacchetto non conteneva `prefs/nebbia.js`:
+`mach package` copia solo i file elencati in
+`browser/installer/package-manifest.in`, e le preferenze di Nebbia non c'erano.
+La build di sviluppo le aveva (sono in `dist/bin`), quindi i controlli
+fatti lì passavano; il pacchetto invece partiva con i valori di Firefox:
+Safe Browsing e geolocalizzazione di rete (servizi Google), scorciatoie
+sponsorizzate, meteo, schede orizzontali. `net-audit --report-only` sul
+pacchetto 162.0-1 conta 12 host fuori dall'elenco ammesso, tra cui
+`update.googleapis.com` e `edgedl.me.gvt1.com` (download del modulo Widevine
+da Google), `ads.mozilla.org`, `cloudflare-dns.com` (DoH attivato da Firefox)
+e `location.services.mozilla.com`. La 162.0-2 corregge con
+`patches/0703-package-prefs.patch`, e da allora `net-audit` e le prove
+nell'interfaccia si fanno sul pacchetto estratto (`--binary`), non su
+`dist/bin`.
+
+Entrambe sono state fatte a mano, non dal workflow:
 
 - build con `mozconfigs/linux-dev` (ottimizzata, `--enable-optimize`, senza
   simboli di debug) invece di `linux-release`: il link con LTO di libxul

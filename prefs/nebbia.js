@@ -64,6 +64,14 @@ pref("browser.newtabpage.activity-stream.showSponsored", false); // defined-in: 
 pref("browser.newtabpage.activity-stream.showSponsoredTopSites", false); // defined-in: browser/extensions/newtab/lib/ActivityStream.sys.mjs "showSponsoredTopSites"
 pref("browser.newtabpage.activity-stream.feeds.section.topstories", false); // defined-in: browser/extensions/newtab/lib/ActivityStream.sys.mjs "feeds.section.topstories"
 pref("browser.newtabpage.activity-stream.showWeather", false); // defined-in: browser/extensions/newtab/lib/ActivityStream.sys.mjs "showWeather"
+// The new tab page of Firefox 162 ("Nova", browser.newtabpage.activity-stream.nova.enabled)
+// reads the weather switch from widgets.weather.enabled, not showWeather
+// (WeatherFeed.isEnabled): off, so no "Get your local weather forecast" card
+// and no weather request to Mozilla's Merino service.
+pref("browser.newtabpage.activity-stream.widgets.weather.enabled", false); // defined-in: browser/extensions/newtab/lib/ActivityStream.sys.mjs "widgets.weather.enabled"
+// No shortcuts row: neither defaults nor sites picked from the history. It
+// can be turned back on from the pencil button on the new tab page.
+pref("browser.newtabpage.activity-stream.feeds.topsites", false); // defined-in: browser/extensions/newtab/lib/ActivityStream.sys.mjs "feeds.topsites"
 pref("browser.topsites.contile.enabled", false);
 
 // --- Address bar and search -------------------------------------------------
@@ -146,7 +154,9 @@ sticky_pref("browser.contentblocking.category", "strict"); // defined-in: browse
 // in browser.contentblocking.features.strict). Strict and Maximum levels
 // (Settings > Privacy and security > Fingerprinting protection,
 // patches/0107-settings-fingerprinting-levels.patch) set the prefs below.
-pref("privacy.resistFingerprinting", false);
+// The default is Strict, the middle level: Resist Fingerprinting on, no
+// letterboxing, WebGL on (docs/fingerprinting.md).
+pref("privacy.resistFingerprinting", true);
 pref("privacy.resistFingerprinting.letterboxing", false); // defined-in: toolkit/components/resistfingerprinting/RFPHelper.sys.mjs
 pref("webgl.disabled", false);
 

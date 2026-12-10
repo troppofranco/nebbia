@@ -1,0 +1,23 @@
+Nebbia: package the default preferences.
+
+The branding directory installs prefs/nebbia.js as
+browser/defaults/preferences/000-nebbia.js (JS_PREFERENCE_FILES in
+browser/branding/nebbia/moz.build). The build runs it from dist/bin, but
+`mach package` copies only what this manifest lists, so without this line
+every package shipped Firefox's defaults: Safe Browsing and network
+geolocation (Google services), sponsored shortcuts, weather and so on. The file goes next to firefox.js, inside omni.ja,
+where libpref still reads it last (reverse alphabetical order) and its
+values win.
+
+diff --git a/browser/installer/package-manifest.in b/browser/installer/package-manifest.in
+index e1b9b328f7..50a163fb58 100644
+--- a/browser/installer/package-manifest.in
++++ b/browser/installer/package-manifest.in
+@@ -268,6 +268,7 @@
+ ; All the pref files must be part of base to prevent migration bugs
+ @RESPATH@/browser/@PREF_DIR@/firefox.js
+ @RESPATH@/browser/@PREF_DIR@/firefox-branding.js
++@RESPATH@/browser/@PREF_DIR@/000-nebbia.js
+ @RESPATH@/greprefs.js
+ @RESPATH@/defaults/autoconfig/prefcalls.js
+ @RESPATH@/browser/defaults/permissions

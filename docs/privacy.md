@@ -31,7 +31,7 @@ funzioni citati sono quelli del sorgente.
 | Crash reporter | `--disable-crashreporter`: invierebbe a `crash-reports.mozilla.com` | `mozconfigs/common` |
 | Updater di Mozilla | `--disable-updater`: interroga `aus5.mozilla.org`, che non conosce Nebbia. Sostituito da `nebbia-updater` ([updates.md](updates.md)) | `mozconfigs/common` |
 | Onboarding, CFR, UITour, promo (VPN, Relay, pin), "Altro da Mozilla" | preferenze | `prefs/nebbia.js` |
-| Contenuti sponsorizzati, storie e meteo in nuova scheda | preferenze di ActivityStream | `prefs/nebbia.js` |
+| Contenuti sponsorizzati, storie e meteo in nuova scheda | preferenze di ActivityStream; il meteo della nuova scheda di Firefox 162 ("Nova") ha un interruttore suo, `widgets.weather.enabled` | `prefs/nebbia.js` |
 | Consigli di estensioni in about:addons | `browser.discovery.enabled`, `extensions.getAddons.showPane`, … | `prefs/nebbia.js` |
 | Suggerimenti di ricerca, ricerche di tendenza | preferenze | `prefs/nebbia.js` |
 | Google tra i motori di ricerca integrati; predefinito DuckDuckGo | filtro sulla configurazione della ricerca (JS di chrome); l'utente può aggiungere Google a mano | `patches/0103-search-no-google.patch` |
@@ -44,7 +44,7 @@ funzioni citati sono quelli del sorgente.
 | Safe Browsing (servizio di Google) | `browser.safebrowsing.{malware,phishing,downloads,downloads.remote}.enabled` | `prefs/nebbia.js` |
 | Ricerca di immagini con Google Lens | `browser.search.visualSearch.featureGate` | `prefs/nebbia.js` |
 | Geolocalizzazione via Google | `geo.provider.network.url` vuoto; su Linux risponde GeoClue | `prefs/nebbia.js` |
-| Scorciatoie predefinite della nuova scheda (YouTube e altre) | `browser.topsites.useRemoteSetting` false e `browser.newtabpage.activity-stream.default.sites` vuoto | `prefs/nebbia.js` |
+| Scorciatoie della nuova scheda | la riga è spenta (`browser.newtabpage.activity-stream.feeds.topsites` false, si riaccende dalla matita della nuova scheda); in più nessuna scorciatoia predefinita (YouTube e altre): `browser.topsites.useRemoteSetting` false e `default.sites` vuoto | `prefs/nebbia.js` |
 | Segnalibri predefiniti di Mozilla | elenco vuoto | `patches/0101-no-default-bookmarks.patch` |
 
 Cosa è acceso in più rispetto a Firefox:
