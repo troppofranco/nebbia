@@ -6,8 +6,16 @@ Ogni release porta `nebbia-bin-<versione>-<n>-x86_64.pkg.tar.zst`, fatto con
 `packaging/arch/PKGBUILD` dal tarball della stessa release:
 
 ```sh
-sudo pacman -U nebbia-bin-162.0-3-x86_64.pkg.tar.zst
+curl -fLo ~/Downloads/nebbia-bin-162.0-3-x86_64.pkg.tar.zst --create-dirs https://github.com/troppofranco/nebbia/releases/download/v162.0-3/nebbia-bin-162.0-3-x86_64.pkg.tar.zst && sudo pacman -U ~/Downloads/nebbia-bin-162.0-3-x86_64.pkg.tar.zst
 ```
+
+Prima si scarica, poi si installa il file locale. `sudo pacman -U <URL>` non
+basta: con la configurazione di Arch e CachyOS (`SigLevel = Required`,
+`RemoteFileSigLevel` non impostato) pacman vuole una firma GPG
+(`<pacchetto>.sig`) per i pacchetti presi dalla rete, e le release non ce
+l'hanno; per i file locali vale `LocalFileSigLevel = Optional`. Anche il
+comando della release deve quindi scaricare prima: un `pacman -U` con il solo
+nome del file funziona solo dalla cartella in cui il file si trova.
 
 - installa in `/opt/nebbia`, con `/usr/bin/nebbia`, la voce di menu
   (`nebbia.desktop`, con "New Window" e "New Private Window") e le icone in
