@@ -30,7 +30,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Before hours of build: without a real key the last steps must fail.
       - name: Release key present
-        run: grep -q '^untrusted comment: minisign public key' keys/nebbia-release.pub || { echo "keys/nebbia-release.pub is a placeholder (docs/updates.md)"; exit 1; }
+        run: |
+          grep -q '^untrusted comment: minisign public key' keys/nebbia-release.pub || { echo "keys/nebbia-release.pub is a placeholder (docs/updates.md)"; exit 1; }
       - name: Free disk space
         run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
       - name: System packages
