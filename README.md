@@ -14,6 +14,8 @@ privacy ispirata a LibreWolf, niente telemetria né bloat.
 > pipeline di release ([docs/updates.md](docs/updates.md)). Windows e macOS:
 > icone pronte, build ancora da fare ([docs/platforms.md](docs/platforms.md)).
 > Passaggio alle nuove versioni di Firefox: [docs/rebase.md](docs/rebase.md).
+> Basato su Firefox 162.0. Prima release (162.0-1) per Linux x86_64, con un
+> pacchetto per CachyOS e Arch: [docs/packaging.md](docs/packaging.md).
 
 ## Avvio rapido (Linux)
 

@@ -1,6 +1,6 @@
-# net-audit: Nebbia 161.0.1
+# net-audit: Nebbia 162.0
 
-Build di sviluppo Linux x86_64, patch 0001–0702, 9 dicembre 2026. Generato con `nb-tool net-audit --out` (modalità rigorosa: fallisce su host fuori da `net/allowlist.txt`). Esito: 14 host, tutti ammessi, nessuno di Google, nessuna connessione fuori dal proxy. Il mirror della lista anti-malware di uBlock (`malware-filter.gitlab.io` o `curbengh.github.io`) cambia da un avvio all'altro; entrambi sono ammessi.
+Build di sviluppo Linux x86_64 (ottimizzata), patch 0001–0702, 10 dicembre 2026. Generato con `nb-tool net-audit --out` (modalità rigorosa: fallisce su host fuori da `net/allowlist.txt`). Esito: 14 host, tutti ammessi, nessuno di Google, nessuna connessione fuori dal proxy. Il mirror della lista anti-malware di uBlock (`malware-filter.gitlab.io` o `curbengh.github.io`) cambia da un avvio all'altro; entrambi sono ammessi.
 
 | Host | Via | Scenarios | Ports | Count | Allowed by |
 |---|---|---|---|---|---|
@@ -15,7 +15,7 @@ Build di sviluppo Linux x86_64, patch 0001–0702, 9 dicembre 2026. Generato con
 | publicsuffix.org | proxy | first-run | 443 | 1 | `publicsuffix.org`: uBlock Origin: Public Suffix List, to tell sites apart |
 | push.services.mozilla.com | proxy | first-run, restart | 443 | 4 | `push.services.mozilla.com`: Web Push connection (dom.push.serverURL), for site notifications |
 | services.addons.mozilla.org | proxy | first-run | 443 | 1 | `services.addons.mozilla.org`: AMO API: metadata of installed extensions (extensions.getAddons.*) |
-| ublockorigin.github.io | proxy | first-run | 443 | 1 | `ublockorigin.github.io`: uBlock Origin: filter lists |
+| ublockorigin.github.io | proxy | first-run, restart | 443 | 2 | `ublockorigin.github.io`: uBlock Origin: filter lists |
 | ublockorigin.pages.dev | proxy | first-run, restart | 443 | 2 | `ublockorigin.pages.dev`: uBlock Origin: filter lists (mirror) |
 | versioncheck-bg.addons.mozilla.org | proxy | first-run | 443 | 1 | `versioncheck-bg.addons.mozilla.org`: Update checks for installed extensions (security fixes included) |
 

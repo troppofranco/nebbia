@@ -26,7 +26,7 @@ docs/           questa documentazione
 repository git:
 
 ```
-upstream-161.0.1  ← tag: tarball Mozilla così com'è, verificato via SHA-256
+upstream-162.0    ← tag: tarball Mozilla così com'è, verificato via SHA-256
   └ nb: branding  ← generato da branding/, prefs/ e addons.json
     └ 0001-….patch  ← un commit per patch, autore "nb-tool"
       └ 0002-….patch

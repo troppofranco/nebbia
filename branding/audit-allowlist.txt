@@ -73,7 +73,5 @@ about-telemetry-firefox-data-doc                    about:telemetry documents Fi
 about-telemetry-telemetry-client-doc                about:telemetry documents Firefox data collection, which is off in Nebbia (kept for transparency)
 about-telemetry-telemetry-dashboard                 about:telemetry documents Firefox data collection, which is off in Nebbia (kept for transparency)
 addressbar-firefox-suggest-online                   Firefox Suggest is a Mozilla service; off without a region lookup (prefs/nebbia.js)
-sync-mobile-promo                                   Mozilla account and Sync are off in prefs/nebbia.js (identity.fxaccounts.enabled)
 
 ## Windows installer (Phase 8).
-UN_SURVEY_CHECKBOX_LABEL                            [Phase 8] Mozilla uninstall survey, removed from the installer

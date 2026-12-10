@@ -33,7 +33,7 @@ immagini in una volta.
    e riscrive `upstream.json`;
 5. aggiunge una riga al registro in [building.md](building.md).
 
-Con la versione attuale (`--version 161.0.1`) non cambia nulla: riverifica
+Con la versione attuale (per esempio `--version 162.0`) non cambia nulla: riverifica
 che l'hash fissato coincida con quello firmato.
 
 Se Mozilla cambia la chiave di firma delle release, `rebase` si ferma: il

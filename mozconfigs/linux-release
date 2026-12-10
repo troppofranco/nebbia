@@ -3,8 +3,8 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 # Linux x86_64 release build, the one `nb-tool package` and the release
-# workflow use. Options checked against Firefox 161.0.1 (moz.configure,
-# build/moz.configure/lto-pgo.configure).
+# workflow use. Options checked against Firefox 161.0.1 and 162.0
+# (moz.configure, build/moz.configure/lto-pgo.configure).
 #
 # Not PGO: it needs an instrumented build profiled under a display server,
 # which the release workflow does not have yet (docs/updates.md).

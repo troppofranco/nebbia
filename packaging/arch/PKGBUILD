@@ -1,0 +1,35 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at https://mozilla.org/MPL/2.0/.
+#
+# Arch Linux / CachyOS package of the release tarball (docs/packaging.md).
+# The Nebbia version 162.0-1 is pkgver 162.0, pkgrel 1. Installed system
+# wide in /opt/nebbia, owned by root: updates come through pacman, and the
+# in-browser notification only says that a release is out.
+
+pkgname=nebbia-bin
+pkgver=162.0
+pkgrel=1
+pkgdesc="Privacy-focused web browser based on Firefox, with a Zen-like interface"
+arch=('x86_64')
+url="https://github.com/troppofranco/nebbia"
+license=('MPL-2.0')
+depends=('gtk3' 'libxt' 'dbus-glib' 'alsa-lib' 'libpulse' 'hicolor-icon-theme')
+provides=('nebbia')
+conflicts=('nebbia')
+options=('!strip' '!debug')
+source=("https://github.com/troppofranco/nebbia/releases/download/v${pkgver}-${pkgrel}/nebbia-${pkgver}-${pkgrel}-linux-x86_64.tar.xz"
+        "nebbia.desktop")
+sha256sums=('7960655b71a2691e98c5fa9a7db9b2fa11608f96c7875edf516157b7de3e2a7e'
+            'e2cd38f2d69313db284a9743c0538c0e5ab911c012177f783296e6707abc70f3')
+
+package() {
+  install -d "$pkgdir/opt" "$pkgdir/usr/bin"
+  cp -a nebbia "$pkgdir/opt/nebbia"
+  ln -s /opt/nebbia/nebbia "$pkgdir/usr/bin/nebbia"
+  install -Dm644 nebbia.desktop "$pkgdir/usr/share/applications/nebbia.desktop"
+  for size in 16 32 48 64 128; do
+    install -Dm644 "nebbia/browser/chrome/icons/default/default${size}.png" \
+      "$pkgdir/usr/share/icons/hicolor/${size}x${size}/apps/nebbia.png"
+  done
+}

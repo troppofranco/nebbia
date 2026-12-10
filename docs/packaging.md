@@ -1,0 +1,60 @@
+# Pacchetti
+
+## CachyOS e Arch Linux
+
+Ogni release porta `nebbia-bin-<versione>-<n>-x86_64.pkg.tar.zst`, fatto con
+`packaging/arch/PKGBUILD` dal tarball della stessa release:
+
+```sh
+sudo pacman -U nebbia-bin-162.0-1-x86_64.pkg.tar.zst
+```
+
+- installa in `/opt/nebbia`, con `/usr/bin/nebbia`, la voce di menu
+  (`nebbia.desktop`, con "New Window" e "New Private Window") e le icone in
+  `hicolor`;
+- la cartella è di root: gli aggiornamenti passano da pacman (scaricando il
+  pacchetto nuovo dalla release). La notifica nel browser dice solo che è
+  uscita una release, senza il pulsante "Update and restart"
+  ([updates.md](updates.md));
+- i binari di Mozilla non vengono strippati (`!strip`, `!debug`);
+- dipendenze: `gtk3`, `libxt`, `dbus-glib`, `alsa-lib`, `libpulse` (l'audio,
+  anche con PipeWire), `hicolor-icon-theme`.
+
+Il PKGBUILD è uno script bash: è l'unica eccezione alla regola "niente
+tooling shell nel repository", perché è il formato che pacman richiede.
+
+Per rifarlo da un tarball locale (fuori dal repository):
+
+```sh
+mkdir /tmp/nebbia-pkg && cp packaging/arch/* dist/nebbia-162.0-1-linux-x86_64.tar.xz /tmp/nebbia-pkg/
+cd /tmp/nebbia-pkg && makepkg -f
+```
+
+`makepkg` usa il file locale se ha lo stesso nome dell'URL di `source`, e ne
+verifica lo SHA-256 scritto nel PKGBUILD.
+
+## La release 162.0-1
+
+La prima release è stata fatta a mano, non dal workflow:
+
+- build con `mozconfigs/linux-dev` (ottimizzata, `--enable-optimize`, senza
+  simboli di debug) invece di `linux-release`: il link con LTO di libxul
+  chiede più memoria dei 15 GB della macchina che l'ha compilata, e il
+  runner standard di GitHub non basta (vedi `NEBBIA_RELEASE_RUNNER` in
+  `.github/workflows/release.yml`). Niente LTO né PGO: un po' più lenta di
+  Firefox ufficiale, stesse funzioni;
+- **non firmata con minisign**: `keys/nebbia-release.pub` è ancora un
+  segnaposto, perché la chiave segreta va generata dal proprietario del
+  progetto (`minisign -G`, [updates.md](updates.md)). Senza firma
+  `nebbia-updater` rifiuta il pacchetto, quindi chi usa il tarball aggiorna
+  a mano. Il workflow di release, finché la chiave manca, si ferma al primo
+  passo;
+- integrità: `SHA256SUMS` nella release, e lo SHA-256 del tarball scritto
+  nel PKGBUILD.
+
+## Tarball
+
+`nebbia-<versione>-linux-x86_64.tar.xz`: si estrae dove si vuole (per esempio
+`~/.local/opt`) e si avvia `nebbia/nebbia`. In una cartella dell'utente
+`nebbia-updater` può aggiornarla da solo, se la release è firmata
+([updates.md](updates.md)).

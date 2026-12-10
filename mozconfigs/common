@@ -3,7 +3,7 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 # Options shared by every Nebbia build. Sourced by the per-platform
-# mozconfigs. Checked against Firefox 161.0.1: toolkit/moz.configure,
+# mozconfigs. Checked against Firefox 161.0.1 and 162.0: toolkit/moz.configure,
 # js/moz.configure, build/moz.configure/init.configure.
 
 ac_add_options --enable-application=browser
