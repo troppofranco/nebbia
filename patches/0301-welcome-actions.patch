@@ -1,0 +1,86 @@
+Nebbia: let the first-run setup change Nebbia's settings and the search engine.
+
+about:welcome runs its buttons through SpecialMessageActions. SET_PREF only
+writes prefs on an allowlist (anything else is renamed under
+"messaging-system-action."), and there is no action to choose the default
+search engine. The first-run setup (patches/0302-welcome-screens.patch)
+needs both:
+
+- the allowlist gains the prefs the setup offers: the fingerprinting levels
+  (privacy.resistFingerprinting, .letterboxing, webgl.disabled), Nebbia's
+  layout (nebbia.ui.floating, nebbia.ui.compact) and the common settings
+  (search suggestions, HTTPS-Only, DNS over HTTPS mode, saving passwords).
+  Every one of them is also a plain switch in Settings;
+- NEBBIA_SET_DEFAULT_SEARCH_ENGINE makes a built-in engine the default
+  through SearchService.setDefault, as Settings > Search does.
+
+Both act only on a click in the setup page: SET_PREF on impression keeps
+its separate, unchanged list.
+
+Chrome JS only.
+
+diff --git a/toolkit/components/messaging-system/lib/SpecialMessageActions.sys.mjs b/toolkit/components/messaging-system/lib/SpecialMessageActions.sys.mjs
+index 1133d62cb3..ab046cdc94 100644
+--- a/toolkit/components/messaging-system/lib/SpecialMessageActions.sys.mjs
++++ b/toolkit/components/messaging-system/lib/SpecialMessageActions.sys.mjs
+@@ -73,6 +73,7 @@ ChromeUtils.defineESModuleGetters(lazy, {
+   // eslint-disable-next-line mozilla/no-browser-refs-in-toolkit
+   SelectableProfileService:
+     "resource:///modules/profiles/SelectableProfileService.sys.mjs",
++  SearchService: "moz-src:///toolkit/components/search/SearchService.sys.mjs",
+   SessionStore:
+     "moz-src:///browser/components/sessionstore/SessionStore.sys.mjs",
+   // eslint-disable-next-line mozilla/no-browser-refs-in-toolkit
+@@ -458,6 +459,16 @@ export const SpecialMessageActions = {
+       "termsofuse.minimumVersion",
+       "privacy.trackingprotection.allow_list.baseline.enabled",
+       "privacy.trackingprotection.allow_list.convenience.enabled",
++      // Nebbia: the first-run setup (browser/components/nebbia/NebbiaWelcome.sys.mjs).
++      "browser.search.suggest.enabled",
++      "dom.security.https_only_mode",
++      "nebbia.ui.compact",
++      "nebbia.ui.floating",
++      "network.trr.mode",
++      "privacy.resistFingerprinting",
++      "privacy.resistFingerprinting.letterboxing",
++      "signon.rememberSignons",
++      "webgl.disabled",
+     ];
+ 
+     // Array of prefs that are allowed to be edited when SET_PREF is called on
+@@ -539,6 +550,25 @@ export const SpecialMessageActions = {
+     }
+   },
+ 
++  /**
++   * Nebbia: makes a built-in search engine the default, as choosing it in
++   * Settings > Search does.
++   *
++   * @param {string} engineId - The engine's identifier in the search
++   *   configuration, e.g. "ddg".
++   */
++  async setDefaultSearchEngine(engineId) {
++    await lazy.SearchService.init();
++    let engine = lazy.SearchService.getEngineById(engineId);
++    if (!engine) {
++      throw new Error(`No search engine with id "${engineId}".`);
++    }
++    await lazy.SearchService.setDefault(
++      engine,
++      lazy.SearchService.CHANGE_REASON.USER
++    );
++  },
++
+   /**
+    * Destroy UI widgets with special message actions
+    *
+@@ -1211,6 +1241,9 @@ export const SpecialMessageActions = {
+       case "SET_PREF":
+         this.setPref(action.data.pref, action.data.onImpression);
+         break;
++      case "NEBBIA_SET_DEFAULT_SEARCH_ENGINE":
++        await this.setDefaultSearchEngine(action.data.engineId);
++        break;
+       case "MULTI_ACTION":
+         await this.handleMultiAction(
+           action.data.actions,

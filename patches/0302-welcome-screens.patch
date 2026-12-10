@@ -1,0 +1,515 @@
+Nebbia: the first-run setup.
+
+On a new profile Nebbia opens about:welcome (startup.homepage_welcome_url
+in prefs/nebbia.js, as Firefox's official branding does) with its own eight
+screens instead of Firefox's: import from another browser, theme and
+layout, vertical or horizontal tabs, fingerprinting level, search engine,
+common settings, recommended extensions, password manager
+(docs/onboarding.md).
+
+The screens live in a module of Nebbia's own,
+browser/components/nebbia/NebbiaWelcome.sys.mjs, so this patch touches
+Firefox's code in two places only: AboutWelcomeDefaults.getDefaults()
+returns Nebbia's content, and aboutwelcome.html loads
+browser/nebbia-welcome.ftl. Everything else is about:welcome as it is:
+the migration wizard, the theme picker, the add-on picker (installs from
+addons.mozilla.org through the usual permission prompt and signature
+check), single and multiple choices. Their buttons run SpecialMessageActions
+(patches/0301-welcome-actions.patch). Firefox's own screens stay in the
+file, unused, to keep the patch small.
+
+Chrome JS and Fluent only.
+diff --git a/browser/components/aboutwelcome/content/aboutwelcome.html b/browser/components/aboutwelcome/content/aboutwelcome.html
+index 8319ebc471..13b6947ca0 100644
+--- a/browser/components/aboutwelcome/content/aboutwelcome.html
++++ b/browser/components/aboutwelcome/content/aboutwelcome.html
+@@ -30,6 +30,7 @@
+     <link rel="localization" href="browser/migrationWizard.ftl" />
+     <link rel="localization" href="toolkit/branding/brandings.ftl" />
+     <link rel="localization" href="toolkit/global/theme-picker.ftl" />
++    <link rel="localization" href="browser/nebbia-welcome.ftl" />
+   </head>
+   <body>
+     <div
+diff --git a/browser/components/aboutwelcome/modules/AboutWelcomeDefaults.sys.mjs b/browser/components/aboutwelcome/modules/AboutWelcomeDefaults.sys.mjs
+index 71e4312ec0..df423fab02 100644
+--- a/browser/components/aboutwelcome/modules/AboutWelcomeDefaults.sys.mjs
++++ b/browser/components/aboutwelcome/modules/AboutWelcomeDefaults.sys.mjs
+@@ -27,6 +27,7 @@ ChromeUtils.defineESModuleGetters(lazy, {
+   ASRouterScreenUtils:
+     "resource:///modules/asrouter/ASRouterScreenUtils.sys.mjs",
+   BrowserUtils: "resource://gre/modules/BrowserUtils.sys.mjs",
++  NEBBIA_WELCOME: "moz-src:///browser/components/nebbia/NebbiaWelcome.sys.mjs",
+ });
+ 
+ const isMSIX =
+@@ -885,7 +886,8 @@ async function getAttributionContent() {
+ 
+ // Return default multistage welcome content
+ function getDefaults() {
+-  return Cu.cloneInto(MR_ABOUT_WELCOME_DEFAULT, {});
++  // Nebbia: its own first-run setup instead of Firefox's screens.
++  return Cu.cloneInto(lazy.NEBBIA_WELCOME, {});
+ }
+ 
+ let gSourceL10n = null;
+diff --git a/browser/components/nebbia/moz.build b/browser/components/nebbia/moz.build
+index 7fc0c7adfe..9d3ea1e2d5 100644
+--- a/browser/components/nebbia/moz.build
++++ b/browser/components/nebbia/moz.build
+@@ -6,4 +6,5 @@
+ 
+ MOZ_SRC_FILES += [
+     "NebbiaMods.sys.mjs",
++    "NebbiaWelcome.sys.mjs",
+ ]
+diff --git a/browser/components/nebbia/NebbiaWelcome.sys.mjs b/browser/components/nebbia/NebbiaWelcome.sys.mjs
+new file mode 100644
+index 0000000000..62d75d7ffa
+--- /dev/null
++++ b/browser/components/nebbia/NebbiaWelcome.sys.mjs
+@@ -0,0 +1,367 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
++
++// Nebbia's first-run setup: the screens about:welcome shows on a new
++// profile (docs/onboarding.md). Strings: browser/nebbia-welcome.ftl.
++// Buttons run SpecialMessageActions; the prefs they set are on its SET_PREF
++// allowlist (patches/0301-welcome-actions.patch).
++
++const setPref = (name, value) => ({
++  type: "SET_PREF",
++  data: { pref: { name, value } },
++});
++
++const multi = (...actions) => ({
++  type: "MULTI_ACTION",
++  data: { actions },
++});
++
++const text = id => ({ string_id: `nebbia-welcome-${id}` });
++
++const skipButton = {
++  label: text("skip"),
++  action: { navigate: true },
++  has_arrow_icon: true,
++};
++
++const continueButton = {
++  label: text("continue"),
++  action: {
++    type: "MULTI_ACTION",
++    collectSelect: true,
++    navigate: true,
++    data: { actions: [] },
++  },
++};
++
++const screen = (id, content) => ({
++  id: `NEBBIA_WELCOME_${id}`,
++  content: {
++    fullscreen: true,
++    position: "center",
++    progress_bar: true,
++    logo: {},
++    ...content,
++  },
++});
++
++// A choice that applies as soon as it is clicked.
++const choice = (selected, data) => ({
++  type: "single-select",
++  selected,
++  action: { picker: "<event>" },
++  data: data.map(({ id, l10n, action }) => ({
++    id,
++    label: text(`${l10n}-label`),
++    body: text(`${l10n}-body`),
++    action,
++  })),
++});
++
++const amo = slug =>
++  `https://addons.mozilla.org/firefox/downloads/latest/${slug}/latest.xpi`;
++
++// Add-ons offered with an install button. `id` is the add-on ID, so the
++// picker shows "Installed" for one that is already there (uBlock Origin is
++// bundled, addons.json). Icons are loaded from addons.mozilla.org when the
++// screen is shown.
++const addon = (id, name, slug, icon, l10n) => ({
++  id,
++  name,
++  type: "extension",
++  icon: `https://addons.mozilla.org/user-media/addon_icons/${icon}`,
++  description: text(`${l10n}-description`),
++  install_label: text("install"),
++  install_complete_label: text("installed"),
++  source_id: `NEBBIA_ADDON_${slug}`,
++  action: {
++    type: "INSTALL_ADDON_FROM_URL",
++    data: { url: amo(slug), telemetrySource: "about:welcome" },
++  },
++});
++
++const fingerprinting = (rfp, maximum) =>
++  multi(
++    setPref("privacy.resistFingerprinting", rfp),
++    setPref("privacy.resistFingerprinting.letterboxing", maximum),
++    setPref("webgl.disabled", maximum)
++  );
++
++const search = engineId => ({
++  type: "NEBBIA_SET_DEFAULT_SEARCH_ENGINE",
++  data: { engineId },
++});
++
++export const NEBBIA_WELCOME = {
++  id: "NEBBIA_WELCOME",
++  template: "multistage",
++  transitions: Services.prefs.getBoolPref(
++    "browser.aboutwelcome.transitions",
++    true
++  ),
++  backdrop: "light-dark(#e9edf2, #16181d)",
++  screens: [
++    screen("IMPORT", {
++      title: text("import-title"),
++      subtitle: text("import-subtitle"),
++      primary_button: {
++        label: text("import-button"),
++        action: {
++          type: "SHOW_MIGRATION_WIZARD",
++          data: { tabModal: true },
++          navigate: true,
++        },
++      },
++      secondary_button: skipButton,
++    }),
++    screen("APPEARANCE", {
++      title: text("appearance-title"),
++      subtitle: text("appearance-subtitle"),
++      tiles: [
++        { type: "theme-picker", data: { installSource: "about:welcome" } },
++        {
++          type: "multiselect",
++          data: [
++            {
++              id: "nebbia-floating",
++              defaultValue: true,
++              label: text("floating-label"),
++              action: setPref("nebbia.ui.floating", true),
++              uncheckedAction: setPref("nebbia.ui.floating", false),
++            },
++            {
++              id: "nebbia-compact",
++              defaultValue: false,
++              label: text("compact-label"),
++              action: setPref("nebbia.ui.compact", true),
++              uncheckedAction: setPref("nebbia.ui.compact", false),
++            },
++          ],
++        },
++      ],
++      primary_button: continueButton,
++    }),
++    screen("TABS", {
++      title: text("tabs-title"),
++      subtitle: text("tabs-subtitle"),
++      tiles: choice("nebbia-tabs-vertical", [
++        {
++          id: "nebbia-tabs-vertical",
++          l10n: "tabs-vertical",
++          action: multi(
++            setPref("sidebar.revamp", true),
++            setPref("sidebar.verticalTabs", true)
++          ),
++        },
++        {
++          id: "nebbia-tabs-horizontal",
++          l10n: "tabs-horizontal",
++          action: setPref("sidebar.verticalTabs", false),
++        },
++      ]),
++      primary_button: continueButton,
++    }),
++    screen("PRIVACY", {
++      title: text("privacy-title"),
++      subtitle: text("privacy-subtitle"),
++      tiles: choice("nebbia-fp-strict", [
++        {
++          id: "nebbia-fp-standard",
++          l10n: "fp-standard",
++          action: fingerprinting(false, false),
++        },
++        {
++          id: "nebbia-fp-strict",
++          l10n: "fp-strict",
++          action: fingerprinting(true, false),
++        },
++        {
++          id: "nebbia-fp-maximum",
++          l10n: "fp-maximum",
++          action: fingerprinting(true, true),
++        },
++      ]),
++      primary_button: continueButton,
++    }),
++    screen("SEARCH", {
++      title: text("search-title"),
++      subtitle: text("search-subtitle"),
++      // A list rather than cards: six cards side by side are too narrow
++      // to read. The choice applies when Continue is pressed.
++      tiles: {
++        type: "multiselect",
++        style: { marginBlock: "16px 0" },
++        data: [
++          ["ddg", "search-ddg"],
++          ["startpage", "search-startpage"],
++          ["nebbia-brave", "search-brave"],
++          ["qwant", "search-qwant"],
++          ["ecosia", "search-ecosia"],
++          ["nebbia-mojeek", "search-mojeek"],
++        ].map(([engineId, l10n]) => ({
++          id: `nebbia-search-${engineId}`,
++          type: "radio",
++          group: "nebbia-search",
++          defaultValue: engineId === "ddg",
++          label: text(l10n),
++          action: search(engineId),
++        })),
++      },
++      primary_button: continueButton,
++    }),
++    screen("SETTINGS", {
++      title: text("settings-title"),
++      subtitle: text("settings-subtitle"),
++      tiles: {
++        type: "multiselect",
++        style: { marginBlock: "16px 0" },
++        data: [
++          {
++            id: "nebbia-restore-session",
++            defaultValue: false,
++            label: text("restore-session-label"),
++            action: setPref("browser.startup.page", 3),
++          },
++          {
++            id: "nebbia-search-suggestions",
++            defaultValue: false,
++            label: text("search-suggestions-label"),
++            action: setPref("browser.search.suggest.enabled", true),
++          },
++          {
++            id: "nebbia-bookmarks-toolbar",
++            defaultValue: false,
++            label: text("bookmarks-toolbar-label"),
++            action: setPref("browser.toolbars.bookmarks.visibility", "always"),
++          },
++          {
++            id: "nebbia-https-only",
++            defaultValue: true,
++            label: text("https-only-label"),
++            uncheckedAction: setPref("dom.security.https_only_mode", false),
++          },
++          {
++            id: "nebbia-doh",
++            defaultValue: false,
++            label: text("doh-label"),
++            action: setPref("network.trr.mode", 2),
++          },
++          {
++            id: "nebbia-default-browser",
++            defaultValue: false,
++            label: text("default-browser-label"),
++            action: { type: "SET_DEFAULT_BROWSER" },
++          },
++        ],
++      },
++      primary_button: continueButton,
++    }),
++    screen("EXTENSIONS", {
++      title: text("extensions-title"),
++      subtitle: text("extensions-subtitle"),
++      tiles: {
++        type: "addons-picker",
++        data: [
++          addon(
++            "uBlock0@raymondhill.net",
++            "uBlock Origin",
++            "ublock-origin",
++            "607/607454-64.png",
++            "ublock"
++          ),
++          addon(
++            "addon@darkreader.org",
++            "Dark Reader",
++            "darkreader",
++            "855/855413-64.png",
++            "darkreader"
++          ),
++          addon(
++            "gdpr@cavi.au.dk",
++            "Consent-O-Matic",
++            "consent-o-matic",
++            "2613/2613823-64.png",
++            "consent-o-matic"
++          ),
++          addon(
++            "sponsorBlocker@ajay.app",
++            "SponsorBlock",
++            "sponsorblock",
++            "2590/2590937-64.png",
++            "sponsorblock"
++          ),
++          addon(
++            "{b86e4813-687a-43e6-ab65-0bde4ab75758}",
++            "LocalCDN",
++            "localcdn-fork-of-decentraleyes",
++            "2627/2627159-64.png",
++            "localcdn"
++          ),
++          addon(
++            "@testpilot-containers",
++            "Multi-Account Containers",
++            "multi-account-containers",
++            "782/782160-64.png",
++            "containers"
++          ),
++        ],
++      },
++      primary_button: {
++        label: text("continue"),
++        action: { navigate: true },
++      },
++    }),
++    screen("PASSWORDS", {
++      title: text("passwords-title"),
++      subtitle: text("passwords-subtitle"),
++      tiles: {
++        type: "addons-picker",
++        data: [
++          addon(
++            "{446900e4-71c2-419f-a6a7-df9c091e268b}",
++            "Bitwarden",
++            "bitwarden-password-manager",
++            "735/735894-64.png",
++            "bitwarden"
++          ),
++          addon(
++            "78272b6fa58f4a1abaac99321d503a20@proton.me",
++            "Proton Pass",
++            "proton-pass",
++            "2785/2785662-64.png",
++            "proton-pass"
++          ),
++          addon(
++            "keepassxc-browser@keepassxc.org",
++            "KeePassXC-Browser",
++            "keepassxc-browser",
++            "917/917354-64.png",
++            "keepassxc"
++          ),
++          addon(
++            "{d634138d-c276-4fc8-924b-40a0ea21d284}",
++            "1Password",
++            "1password-x-password-manager",
++            "950/950528-64.png",
++            "1password"
++          ),
++        ],
++      },
++      primary_button: {
++        label: text("passwords-builtin"),
++        action: {
++          ...setPref("signon.rememberSignons", true),
++          navigate: true,
++        },
++      },
++      secondary_button: {
++        label: text("passwords-external"),
++        action: {
++          ...setPref("signon.rememberSignons", false),
++          navigate: true,
++        },
++      },
++    }),
++  ],
++};
+diff --git a/browser/locales/en-US/browser/nebbia-welcome.ftl b/browser/locales/en-US/browser/nebbia-welcome.ftl
+new file mode 100644
+index 0000000000..a18b48e9dd
+--- /dev/null
++++ b/browser/locales/en-US/browser/nebbia-welcome.ftl
+@@ -0,0 +1,71 @@
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this
++# file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++## Nebbia's first-run setup (browser/components/nebbia/NebbiaWelcome.sys.mjs)
++
++nebbia-welcome-skip = Skip
++nebbia-welcome-continue = Continue
++nebbia-welcome-install = Add to { -brand-short-name }
++nebbia-welcome-installed = Added
++
++nebbia-welcome-import-title = Welcome to { -brand-short-name }
++nebbia-welcome-import-subtitle = Bring your bookmarks, history and passwords from another browser. Nothing leaves this computer.
++nebbia-welcome-import-button = Import from another browser
++
++nebbia-welcome-appearance-title = Make it yours
++nebbia-welcome-appearance-subtitle = Pick a theme and a layout. You can change them later in Settings.
++nebbia-welcome-floating-label = Floating page, with rounded corners and margins
++nebbia-welcome-compact-label = Compact mode, with vertical tabs: hide the toolbar until you need it
++
++nebbia-welcome-tabs-title = Where do you want your tabs?
++nebbia-welcome-tabs-subtitle = You can switch later from the tab context menu.
++nebbia-welcome-tabs-vertical-label = Vertical
++nebbia-welcome-tabs-vertical-body = In a sidebar on the left, with room for long titles.
++nebbia-welcome-tabs-horizontal-label = Horizontal
++nebbia-welcome-tabs-horizontal-body = In a row above the page, as in most browsers.
++
++nebbia-welcome-privacy-title = How much fingerprinting protection?
++nebbia-welcome-privacy-subtitle = Trackers are blocked at every level. Fingerprinting protection hides what makes your browser unique, at some cost to how sites behave.
++nebbia-welcome-fp-standard-label = Standard
++nebbia-welcome-fp-standard-body = Randomizes and limits what sites can read. Almost nothing breaks.
++nebbia-welcome-fp-strict-label = Strict (recommended)
++nebbia-welcome-fp-strict-body = Your browser looks like many others. Sites see UTC time and a light theme.
++nebbia-welcome-fp-maximum-label = Maximum
++nebbia-welcome-fp-maximum-body = Also adds margins around the page and turns off WebGL. Maps and 3D graphics may not work.
++
++nebbia-welcome-search-title = Choose your search engine
++nebbia-welcome-search-subtitle = None of these builds a profile of you. You can change it later in Settings.
++nebbia-welcome-search-ddg = DuckDuckGo: private search, no search history tied to you.
++nebbia-welcome-search-startpage = Startpage: private results, from the Netherlands.
++nebbia-welcome-search-brave = Brave Search: its own independent index.
++nebbia-welcome-search-qwant = Qwant: European search, from France.
++nebbia-welcome-search-ecosia = Ecosia: uses its profits to plant trees.
++nebbia-welcome-search-mojeek = Mojeek: independent index, from the United Kingdom.
++
++nebbia-welcome-settings-title = A few common settings
++nebbia-welcome-settings-subtitle = Turn on what you need. Everything is in Settings too.
++nebbia-welcome-restore-session-label = Reopen the tabs from last time
++nebbia-welcome-search-suggestions-label = Show search suggestions (what you type is sent to the search engine)
++nebbia-welcome-bookmarks-toolbar-label = Always show the bookmarks toolbar
++nebbia-welcome-https-only-label = HTTPS-Only mode: ask before opening sites without encryption
++nebbia-welcome-doh-label = DNS over HTTPS with Quad9
++nebbia-welcome-default-browser-label = Make { -brand-short-name } my default browser
++
++nebbia-welcome-extensions-title = Recommended extensions
++nebbia-welcome-extensions-subtitle = Open source and widely used. { -brand-short-name } asks before installing, and each one shows the permissions it needs.
++nebbia-welcome-ublock-description = Blocks ads, trackers and malicious sites. Already included.
++nebbia-welcome-darkreader-description = A dark theme for every website.
++nebbia-welcome-consent-o-matic-description = Answers cookie banners for you, refusing what is not needed.
++nebbia-welcome-sponsorblock-description = Skips sponsored segments in YouTube videos.
++nebbia-welcome-localcdn-description = Serves common web libraries from your computer instead of third-party servers.
++nebbia-welcome-containers-description = Keeps sites in separate containers, with their own cookies.
++
++nebbia-welcome-passwords-title = Choose a password manager
++nebbia-welcome-passwords-subtitle = Add one of these, or keep the one built into { -brand-short-name }. If you use another manager, choose “I use another manager” so { -brand-short-name } does not also offer to save passwords.
++nebbia-welcome-bitwarden-description = Open source, with a free plan. Cloud or self-hosted.
++nebbia-welcome-proton-pass-description = Open source, end-to-end encrypted, from Switzerland.
++nebbia-welcome-keepassxc-description = Open source. Uses the KeePassXC app on this computer, no cloud.
++nebbia-welcome-1password-description = Paid, end-to-end encrypted, cloud based.
++nebbia-welcome-passwords-builtin = Use { -brand-short-name }’s password manager
++nebbia-welcome-passwords-external = I use another manager

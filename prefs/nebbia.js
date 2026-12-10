@@ -36,7 +36,12 @@ pref("app.shield.optoutstudies.enabled", false);
 pref("nimbus.rollouts.enabled", false);
 
 // --- Onboarding, recommendations and promotions ----------------------------
-pref("browser.aboutwelcome.enabled", false);
+// about:welcome shows Nebbia's first-run setup, not Firefox's screens
+// (patches/0302-welcome-screens.patch, docs/onboarding.md). A new profile
+// opens it once, through the welcome URL, as Firefox's official branding
+// does (browser/branding/official/pref/firefox-branding.js).
+pref("browser.aboutwelcome.enabled", true);
+pref("startup.homepage_welcome_url", "about:welcome"); // defined-in: browser/branding/official/pref/firefox-branding.js
 pref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.addons", false);
 pref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.features", false);
 pref("browser.preferences.moreFromMozilla", false);

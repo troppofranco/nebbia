@@ -13,7 +13,7 @@ codice C++ o JS nuovo nella finestra. Verificato sul sorgente di Firefox
 | Schede verticali nella barra laterale | `sidebar.verticalTabs` a true (le schede verticali di Firefox) | Impostazioni → Tabs and browsing |
 | Niente scheda promozionale "trascina qui per fissare" in cima alle schede | `sidebar.verticalTabs.dragToPinPromo.dismissed` | — |
 | Pagina che galleggia: margine attorno, angoli arrotondati, ombra; barra degli strumenti e barra laterale sono un'unica cornice | `nebbia.ui.floating` (acceso) | Impostazioni → Appearance → Layout → Float the page |
-| Barra degli strumenti compatta: nascosta finché il puntatore non tocca il bordo superiore, o Ctrl+L, o un menu della barra è aperto; quando appare scorre sopra la pagina senza spostarla | `nebbia.ui.compact` (spento) | Impostazioni → Appearance → Layout → Compact toolbar |
+| Barra degli strumenti compatta: nascosta finché il puntatore non tocca il bordo superiore, o Ctrl+L, o un menu della barra è aperto; quando appare scorre sopra la pagina senza spostarla. Solo con le schede verticali: con quelle orizzontali la barra delle schede resterebbe irraggiungibile | `nebbia.ui.compact` (spento) | Impostazioni → Appearance → Layout → Compact toolbar |
 | Vista divisa (due schede affiancate) | nativa in Firefox 161, `browser.tabs.splitView.enabled` | menu contestuale della scheda |
 
 Il foglio di stile è `browser/themes/shared/nebbia/ui.css`

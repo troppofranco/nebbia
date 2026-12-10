@@ -1,6 +1,6 @@
-# net-audit: Nebbia 162.0-2
+# net-audit: Nebbia 162.0-3
 
-Il pacchetto di release estratto (`nebbia-162.0-2-linux-x86_64.tar.xz`, `nb-tool net-audit --binary`), Linux x86_64, patch 0001–0703, 10 dicembre 2026. Modalità rigorosa: fallisce su host fuori da `net/allowlist.txt`. Esito: 14 host, tutti ammessi, nessuno di Google, nessuna connessione fuori dal proxy. Il mirror della lista anti-malware di uBlock (`malware-filter.gitlab.io` o `curbengh.github.io`) cambia da un avvio all'altro; entrambi sono ammessi.
+Il pacchetto 162.0-3 estratto (`nebbia-162.0-3-linux-x86_64.tar.xz`, `nb-tool net-audit --binary`), Linux x86_64, patch 0001–0703, 10 dicembre 2026. Modalità rigorosa: fallisce su host fuori da `net/allowlist.txt`. Esito: 14 host, tutti ammessi, nessuno di Google, nessuna connessione fuori dal proxy; gli stessi del 162.0-2. Al primo avvio si apre il setup ([onboarding.md](../onboarding.md)): non aggiunge host. Il mirror della lista anti-malware di uBlock (`malware-filter.gitlab.io` o `curbengh.github.io`) cambia da un avvio all'altro; entrambi sono ammessi.
 
 | Host | Via | Scenarios | Ports | Count | Allowed by |
 |---|---|---|---|---|---|
@@ -15,8 +15,8 @@ Il pacchetto di release estratto (`nebbia-162.0-2-linux-x86_64.tar.xz`, `nb-tool
 | publicsuffix.org | proxy | first-run | 443 | 1 | `publicsuffix.org`: uBlock Origin: Public Suffix List, to tell sites apart |
 | push.services.mozilla.com | proxy | first-run, restart | 443 | 4 | `push.services.mozilla.com`: Web Push connection (dom.push.serverURL), for site notifications |
 | services.addons.mozilla.org | proxy | first-run | 443 | 1 | `services.addons.mozilla.org`: AMO API: metadata of installed extensions (extensions.getAddons.*) |
-| ublockorigin.github.io | proxy | first-run, restart | 443 | 2 | `ublockorigin.github.io`: uBlock Origin: filter lists |
-| ublockorigin.pages.dev | proxy | first-run | 443 | 1 | `ublockorigin.pages.dev`: uBlock Origin: filter lists (mirror) |
+| ublockorigin.github.io | proxy | first-run | 443 | 1 | `ublockorigin.github.io`: uBlock Origin: filter lists |
+| ublockorigin.pages.dev | proxy | first-run, restart | 443 | 2 | `ublockorigin.pages.dev`: uBlock Origin: filter lists (mirror) |
 | versioncheck-bg.addons.mozilla.org | proxy | first-run | 443 | 1 | `versioncheck-bg.addons.mozilla.org`: Update checks for installed extensions (security fixes included) |
 
 ## Fuori da net-audit: nebbia-updater

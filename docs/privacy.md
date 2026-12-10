@@ -30,11 +30,12 @@ funzioni citati sono quelli del sorgente.
 | Studi, Normandy, Nimbus | `app.normandy.enabled`, `app.shield.optoutstudies.enabled`, `nimbus.rollouts.enabled` | `prefs/nebbia.js` |
 | Crash reporter | `--disable-crashreporter`: invierebbe a `crash-reports.mozilla.com` | `mozconfigs/common` |
 | Updater di Mozilla | `--disable-updater`: interroga `aus5.mozilla.org`, che non conosce Nebbia. Sostituito da `nebbia-updater` ([updates.md](updates.md)) | `mozconfigs/common` |
-| Onboarding, CFR, UITour, promo (VPN, Relay, pin), "Altro da Mozilla" | preferenze | `prefs/nebbia.js` |
+| Onboarding di Firefox, CFR, UITour, promo (VPN, Relay, pin), "Altro da Mozilla" | preferenze; `about:welcome` mostra solo il setup di Nebbia, senza Nimbus ([onboarding.md](onboarding.md)) | `prefs/nebbia.js`, `patches/0302-…` |
 | Contenuti sponsorizzati, storie e meteo in nuova scheda | preferenze di ActivityStream; il meteo della nuova scheda di Firefox 162 ("Nova") ha un interruttore suo, `widgets.weather.enabled` | `prefs/nebbia.js` |
 | Consigli di estensioni in about:addons | `browser.discovery.enabled`, `extensions.getAddons.showPane`, … | `prefs/nebbia.js` |
 | Suggerimenti di ricerca, ricerche di tendenza | preferenze | `prefs/nebbia.js` |
 | Google tra i motori di ricerca integrati; predefinito DuckDuckGo | filtro sulla configurazione della ricerca (JS di chrome); l'utente può aggiungere Google a mano | `patches/0103-search-no-google.patch` |
+| Motori di ricerca per la privacy in ogni regione: Startpage, Qwant, Ecosia, più Brave Search e Mojeek | stessa configurazione, JS di chrome. Startpage mostra risultati di Google senza i dati dell'utente ([onboarding.md](onboarding.md#motori-di-ricerca)) | `patches/0108-search-privacy-engines.patch` |
 | Rilevamento del paese via rete | `browser.region.network.url` vuoto (`Region.sys.mjs` salta la richiesta) | `prefs/nebbia.js` |
 | Prefetch e connessioni speculative | preferenze | `prefs/nebbia.js` |
 | Captive portal e test di connettività | preferenze; interruttore in Privacy e sicurezza → Automatic connections | `prefs/nebbia.js`, `patches/0104-…` |

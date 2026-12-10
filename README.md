@@ -10,7 +10,8 @@ privacy ispirata a LibreWolf, niente telemetria né bloat.
 > impostazioni ([docs/settings.md](docs/settings.md)), anti-fingerprinting a
 > tre livelli ([docs/fingerprinting.md](docs/fingerprinting.md)), interfaccia
 > con schede verticali e pagina che galleggia ([docs/ui.md](docs/ui.md)),
-> temi e mod ([docs/themes.md](docs/themes.md)), aggiornamenti firmati e
+> temi e mod ([docs/themes.md](docs/themes.md)), setup al primo avvio
+> ([docs/onboarding.md](docs/onboarding.md)), aggiornamenti firmati e
 > pipeline di release ([docs/updates.md](docs/updates.md)). Windows e macOS:
 > icone pronte, build ancora da fare ([docs/platforms.md](docs/platforms.md)).
 > Passaggio alle nuove versioni di Firefox: [docs/rebase.md](docs/rebase.md).

@@ -3,7 +3,9 @@ Nebbia: layout stylesheet (floating page, compact toolbar).
 Nebbia's look: the page floats inside one frame shared by the toolbar and
 the sidebar, with a gap and rounded corners, and an optional compact mode
 in which the toolbar slides over the page only when the pointer reaches the
-top edge or the address bar has focus.
+top edge or the address bar has focus. Compact mode needs vertical tabs
+(sidebar.verticalTabs): it slides the nav bar only, so with horizontal tabs
+the tab strip would stay out of reach.
 
 One stylesheet, browser/themes/shared/nebbia/ui.css, loaded last by
 browser.xhtml. Each part sits behind a -moz-pref() media query
@@ -37,10 +39,10 @@ index 2ee4fc2ce2..392161502a 100644
    skin/classic/browser/menupanel.css                           (../shared/menupanel.css)
 diff --git a/browser/themes/shared/nebbia/ui.css b/browser/themes/shared/nebbia/ui.css
 new file mode 100644
-index 0000000000..f00b1d42a5
+index 0000000000..abc42715da
 --- /dev/null
 +++ b/browser/themes/shared/nebbia/ui.css
-@@ -0,0 +1,65 @@
+@@ -0,0 +1,67 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -76,7 +78,9 @@ index 0000000000..f00b1d42a5
 +  }
 +}
 +
-+@media -moz-pref("nebbia.ui.compact") {
++/* Only with vertical tabs: with horizontal tabs the tab strip would hide
++   with the toolbox, and only the nav bar slides back. */
++@media -moz-pref("nebbia.ui.compact") and -moz-pref("sidebar.verticalTabs") {
 +  :root:not([customizing], [inDOMFullscreen]) {
 +    #navigator-toolbox {
 +      height: var(--nebbia-compact-strip);

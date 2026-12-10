@@ -158,14 +158,14 @@ index 0000000000..885bafe4c2
 +  },
 +};
 diff --git a/browser/components/nebbia/moz.build b/browser/components/nebbia/moz.build
-index 7fc0c7adfe..9f5b81dd62 100644
 --- a/browser/components/nebbia/moz.build
 +++ b/browser/components/nebbia/moz.build
-@@ -6,4 +6,5 @@
+@@ -6,5 +6,6 @@
  
  MOZ_SRC_FILES += [
      "NebbiaMods.sys.mjs",
 +    "NebbiaUpdates.sys.mjs",
+     "NebbiaWelcome.sys.mjs",
  ]
 diff --git a/browser/locales/en-US/browser/nebbia-updates.ftl b/browser/locales/en-US/browser/nebbia-updates.ftl
 new file mode 100644

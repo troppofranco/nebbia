@@ -23,7 +23,9 @@ Strict, il livello di mezzo, è il predefinito da Nebbia 162.0-2 (scelta del
 progetto): RFP protegge molto più di FPP, e Maximum costa troppo (mappe,
 grafica 3D). Il prezzo è quello scritto in tabella: i siti vedono l'ora UTC,
 non vedono il tema scuro e qualcuno si comporta diversamente. Chi lo trova
-scomodo torna a Standard con un clic.
+scomodo torna a Standard con un clic. Da 162.0-3 il livello si sceglie
+anche al primo avvio, nella quarta schermata del setup
+([onboarding.md](onboarding.md)).
 
 ## WebRTC
 
