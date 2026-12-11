@@ -32,8 +32,9 @@ momento scrivendo `about:setup`.
   scelta è controllata contro un elenco fisso: motori solo integrati,
   colori solo gli otto della lista, estensioni solo per ID noto.
 - **Rete:** la pagina non carica niente dalla rete. La CSP permette solo
-  `chrome:`; le estensioni hanno un'iniziale colorata al posto dell'icona da
-  addons.mozilla.org. Un'estensione si scarica solo dopo un clic su "Add".
+  `chrome:`; i gestori di password hanno un'iniziale colorata al posto
+  dell'icona da addons.mozilla.org. Un'estensione si scarica solo dopo un
+  clic su "Add".
 - Nimbus e i rollout restano spenti: nessun server può cambiare il setup.
 
 ## I passi
@@ -46,11 +47,16 @@ momento scrivendo `about:setup`.
 | 4 | Privacy | Standard / Strict (predefinito) / Maximum | Standard: `privacy.resistFingerprinting` false (resta la protezione di base, FPP). Strict: RFP. Maximum: RFP, più `privacy.resistFingerprinting.letterboxing` e `webgl.disabled`. Vedi [fingerprinting.md](fingerprinting.md) |
 | 5 | Ricerca | DuckDuckGo (predefinito), Startpage, Brave Search, Qwant, Ecosia, Mojeek; suggerimenti di ricerca | il motore predefinito (`SearchService.setDefault`, motivo "user"); `browser.search.suggest.enabled` |
 | 6 | Impostazioni comuni | Riapri le schede dell'ultima volta; barra dei segnalibri sempre visibile; HTTPS-Only (acceso); DNS cifrato con Quad9; browser predefinito | `browser.startup.page` 3 o 1; `browser.toolbars.bookmarks.visibility` "always" o "never" (predefinito "never": niente barra nelle nuove schede); `dom.security.https_only_mode`; `network.trr.mode` 2 o 0; `ShellService.setAsDefault()` |
-| 7 | Estensioni consigliate | uBlock Origin (già inclusa), Dark Reader, Consent-O-Matic, SponsorBlock, LocalCDN, Multi-Account Containers | installazione da addons.mozilla.org |
+| 7 | Pubblicità | "No, block them" (predefinito) / "Yes, show ads" | uBlock Origin, incluso in Nebbia, resta acceso o viene disattivato (`addon.enable()` / `addon.disable()`), non rimosso. Se era stato rimosso, "No" lo reinstalla da addons.mozilla.org |
 | 8 | Password | Nebbia (predefinito), Bitwarden, Proton Pass, KeePassXC-Browser, 1Password, nessuno | `signon.rememberSignons` true solo se si sceglie Nebbia; `nebbia.setup.passwords` ricorda la scelta. Per un'estensione c'è il suo pulsante "Add" |
 
 Ogni scelta si applica subito: dietro la pagina si vedono tema, colore e
 schede cambiare. Non c'è un "Salva" finale.
+
+Con "Yes, show ads" si fermano anche le liste anti-malware di uBlock
+Origin, e Nebbia non ha Safe Browsing ([privacy.md](privacy.md)): il passo
+lo dice sotto la scelta. Resta il blocco dei tracker di Firefox. uBlock si
+riaccende da Componenti aggiuntivi o rifacendo il setup.
 
 Le estensioni si installano solo con un clic, con
 `AddonManager.installAddonFromAOM`: passano dalla richiesta dei permessi di

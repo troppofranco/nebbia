@@ -91,13 +91,14 @@ pref("browser.newtabpage.activity-stream.feeds.topsites", false); // defined-in:
 pref("browser.topsites.contile.enabled", false);
 pref("browser.newtabpage.activity-stream.unifiedAds.tiles.enabled", false); // defined-in: browser/extensions/newtab/lib/ActivityStream.sys.mjs "unifiedAds.tiles.enabled"
 pref("browser.newtabpage.activity-stream.unifiedAds.spocs.enabled", false); // defined-in: browser/extensions/newtab/lib/ActivityStream.sys.mjs "unifiedAds.spocs.enabled"
-// No Firefox new tab page at all: new tabs and the home page are Nebbia's
-// blank page, fog and logo (patches/0205-new-tab-page.patch), and the
-// address bar takes the focus. Firefox's page runs in its own process and
-// keeps a hidden copy preloaded: about 40 MB less, measured on 162.0-3.
-pref("browser.newtabpage.enabled", false); // defined-in: browser/components/newtab/AboutNewTabRedirector.sys.mjs
-pref("browser.startup.homepage", "about:blank");
+// Firefox's new tab page, also the home page, for its search box and its
+// pencil button (shortcuts, wallpapers), with Nebbia's fog behind it
+// (patches/0205-new-tab-page.patch). It runs in its own process; the hidden
+// copy Firefox keeps preloaded for the next tab stays off, to save memory.
 pref("browser.newtab.preload", false);
+// No Widgets switch in the pencil panel: Firefox 162 offers its widgets only
+// in its test markets, so elsewhere the switch opened an empty list.
+pref("browser.newtabpage.activity-stream.widgets.system.enabled", false); // defined-in: browser/extensions/newtab/lib/ActivityStream.sys.mjs "widgets.system.enabled"
 // No bookmarks toolbar on new tabs (Firefox shows it there, with an
 // "Import bookmarks" button): new tabs stay empty, as in Zen. The toolbar is
 // one switch away in about:setup and in the toolbar context menu.

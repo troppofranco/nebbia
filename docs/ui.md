@@ -18,7 +18,7 @@ codice C++ o JS nuovo nella finestra. Verificato sul sorgente di Firefox
 | Colore d'accento (Fog, Lagoon, Pine, Dusk, Rose, Ember, Sand, Graphite) per anelli di focus, pulsanti, link | `nebbia.ui.accent` (predefinito "fog", dai colori del logo); `ui.css` imposta `--color-accent-primary` e simili | `about:setup` → Appearance, o about:config |
 | Cornice "di nebbia": senza un tema, barra e barra laterale sono un velo pallido dell'accento invece del colore della barra del titolo GTK | `ui.css`, `:root:not([lwtheme])` | si spegne installando un tema |
 | Schede verticali come in Zen: angoli morbidi, la scheda attiva sollevata come una carta, nessun bordo; le schede fissate sono tessere colorate (le "Essentials" di Zen) | `ui.css`, solo variabili di `tabs.css` dentro `#tabbrowser-tabs[orient="vertical"]` | — |
-| Nuova scheda: nebbia e logo, nessuno script; la barra degli indirizzi ha il focus | `browser.newtabpage.enabled` false, `browser.startup.homepage` "about:blank"; `blanktab.html` con il foglio `blanktab.css` (`patches/0205-new-tab-page.patch`) | Impostazioni → Home |
+| Nuova scheda e pagina iniziale: quella di Firefox, con la barra di ricerca e la matita per personalizzarla, sulla nebbia di Nebbia. Storie, pubblicità, meteo e scorciatoie sono spenti; le scorciatoie si riaccendono dalla matita | `activity-stream.scss` (`patches/0205-new-tab-page.patch`); `browser.newtab.preload` false | Impostazioni → Home, o la matita |
 
 Il foglio di stile è `browser/themes/shared/nebbia/ui.css`
 (`patches/0201-ui-layout-stylesheet.patch`), caricato per ultimo da
@@ -44,15 +44,33 @@ dentro `@media not ((forced-colors) or (prefers-contrast))`. I token di
 Firefox sono in `@layer`, quindi una regola normale di `ui.css` li batte senza
 `!important`.
 
-### Perché la nuova scheda di Firefox è spenta
+### La nuova scheda
 
-La nuova scheda di Firefox (Activity Stream) gira in un processo suo
-("privilegedabout") e Firefox ne tiene una copia nascosta già caricata
-(`browser.newtab.preload`). Nebbia ne spegne già scorciatoie, storie, meteo
-e pubblicità: restava una pagina vuota che costava circa 40 MB. Con
-`browser.newtabpage.enabled` false, `about:newtab` apre `blanktab.html`
-(`AboutNewTabRedirector.sys.mjs`), e `HomePage.get()` trasforma la pagina
-iniziale `about:blank` nella stessa pagina.
+Nebbia usa la nuova scheda di Firefox (Activity Stream), anche come pagina
+iniziale, per la barra di ricerca e la matita (sfondi,
+scorciatoie, widget). La barra cerca con il motore predefinito; quando si
+scrive, il testo passa alla barra degli indirizzi, come in Firefox.
+
+Lo sfondo è la nebbia del setup: tre gradienti morbidi, chiari o scuri,
+sulla pagina stessa, quindi uno sfondo scelto dalla matita la copre. Un tema
+che colora la nuova scheda tiene i suoi colori; con il contrasto elevato
+resta il colore di sistema.
+
+La pagina gira in un processo suo ("privilegedabout"). Firefox ne tiene
+anche una copia nascosta già caricata per la scheda successiva
+(`browser.newtab.preload`): in Nebbia è spenta, per la memoria.
+
+Il pannello della matita non mostra la categoria di sfondi "Firefox"
+(disegni della volpe di Firefox, che il branding avrebbe chiamato "Nebbia"):
+`patches/0206-newtab-no-firefox-wallpapers.patch`. Gli sfondi vengono
+dall'elenco incluso nel browser; l'immagine scelta si scarica da
+`firefox-settings-attachments.cdn.mozilla.net`, già nell'elenco degli host
+ammessi. Non c'è l'interruttore dei widget: nella 162 Firefox li offre solo
+nei suoi mercati di prova, altrove apriva una lista vuota
+(`widgets.system.enabled` false).
+
+`blanktab.html`, la scelta "Blank page" in Impostazioni → Home, ha la stessa
+nebbia con il logo, senza script.
 
 ## Cosa non c'è, e perché
 

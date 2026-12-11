@@ -87,7 +87,9 @@ Da sapere, verificato con `nb-tool net-audit`:
   `SafeBrowsing.sys.mjs` svuota gli URL di aggiornamento). Al suo posto
   restano le liste anti-malware di uBlock Origin (per esempio
   `malware-filter.gitlab.io`), che bloccano gli indirizzi noti; mancano la
-  pagina rossa di avviso e il controllo dei file scaricati. Le liste di
+  pagina rossa di avviso e il controllo dei file scaricati. Chi nel setup
+  sceglie di vedere le pubblicità disattiva uBlock Origin, e con lui queste
+  liste: il setup lo dice ([onboarding.md](onboarding.md)). Le liste di
   tracciamento di Mozilla non dipendono da Safe Browsing e restano attive.
 
 ## Il file delle preferenze

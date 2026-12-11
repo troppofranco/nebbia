@@ -5,8 +5,13 @@ prefs/nebbia.js): a full-page setup in Nebbia's own design, eight steps
 in the order the project asks for: import from another browser,
 appearance (light/dark/system, accent colour, floating page), tabs
 (vertical or horizontal, slim sidebar, hidden toolbar), fingerprinting
-level, search engine, common settings, recommended extensions, password
-manager. See docs/onboarding.md.
+level, search engine, common settings, ads, password manager. See
+docs/onboarding.md.
+
+The ads step asks whether the user wants to see ads. uBlock Origin ships
+with Nebbia (addons.json): "no" keeps it on, "yes" disables it without
+removing it, so it can be turned back on in about:addons. The step says
+that its malware lists stop with it, since Safe Browsing is off.
 
 It replaces Firefox's about:welcome screens, which earlier versions
 reused: their layout could not be made to look right, picking a colour
@@ -18,15 +23,16 @@ about:setup is a chrome page in the parent process, like
 about:preferences, registered from JS (AboutSetup.sys.mjs, as devtools
 registers about:debugging). It sets prefs, the search engine (built-in
 engines only) and add-ons directly. It loads nothing from the network:
-its CSP allows chrome: only, and extensions show a letter instead of
-their icon from addons.mozilla.org. An add-on is downloaded only when
-the user clicks Add, and goes through Firefox's permission prompt and
+its CSP allows chrome: only, and password managers show a letter instead
+of their icon from addons.mozilla.org. An add-on is downloaded only when
+the user clicks Add (or picks "no ads" after removing uBlock Origin), and goes through Firefox's permission prompt and
 signature check. Web content cannot open it (no
 URI_SAFE_FOR_UNTRUSTED_CONTENT).
 
 Chrome JS, HTML, CSS and Fluent only.
 
 diff --git a/browser/components/nebbia/moz.build b/browser/components/nebbia/moz.build
+index 7fc0c7adfe..9edff62042 100644
 --- a/browser/components/nebbia/moz.build
 +++ b/browser/components/nebbia/moz.build
 @@ -5,5 +5,12 @@
@@ -105,10 +111,10 @@ index 0000000000..38f9c6de18
 +]
 diff --git a/browser/components/nebbia/content/setup.css b/browser/components/nebbia/content/setup.css
 new file mode 100644
-index 0000000000..0d41467900
+index 0000000000..e9d99b92b6
 --- /dev/null
 +++ b/browser/components/nebbia/content/setup.css
-@@ -0,0 +1,667 @@
+@@ -0,0 +1,632 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -647,45 +653,11 @@ index 0000000000..0d41467900
 +  background: var(--mono, var(--accent));
 +}
 +
-+.addons {
-+  display: grid;
-+  grid-template-columns: 1fr 1fr;
-+  gap: 10px;
-+}
-+
-+.addon {
-+  display: flex;
-+  align-items: flex-start;
-+  gap: 12px;
-+  padding: 14px;
-+  border-radius: var(--radius);
-+  background: var(--surface);
-+  border: 1px solid var(--line);
-+
-+  .text-block {
-+    flex: 1;
-+    display: flex;
-+    flex-direction: column;
-+    gap: 3px;
-+    min-width: 0;
-+  }
-+
-+  small {
-+    color: var(--muted);
-+    line-height: 1.35;
-+  }
-+
-+  button {
-+    align-self: center;
-+  }
-+
-+  .added {
-+    color: var(--accent);
-+    font-size: 13px;
-+    font-weight: 600;
-+    align-self: center;
-+    white-space: nowrap;
-+  }
++.added {
++  color: var(--accent);
++  font-size: 13px;
++  font-weight: 600;
++  white-space: nowrap;
 +}
 +
 +.switch,
@@ -771,17 +743,16 @@ index 0000000000..0d41467900
 +  }
 +
 +  .cards.two,
-+  .cards.three,
-+  .addons {
++  .cards.three {
 +    grid-template-columns: 1fr;
 +  }
 +}
 diff --git a/browser/components/nebbia/content/setup.html b/browser/components/nebbia/content/setup.html
 new file mode 100644
-index 0000000000..e2284c43a2
+index 0000000000..3d6351d7c4
 --- /dev/null
 +++ b/browser/components/nebbia/content/setup.html
-@@ -0,0 +1,204 @@
+@@ -0,0 +1,214 @@
 +<!doctype html>
 +<!-- This Source Code Form is subject to the terms of the Mozilla Public
 +   - License, v. 2.0. If a copy of the MPL was not distributed with this
@@ -952,11 +923,21 @@ index 0000000000..e2284c43a2
 +        </div>
 +      </section>
 +
-+      <!-- 7. Extensions -->
-+      <section class="step" data-step="extensions" hidden>
-+        <h2 data-l10n-id="nebbia-setup-extensions-title"></h2>
-+        <p class="lead" data-l10n-id="nebbia-setup-extensions-text"></p>
-+        <div class="addons" data-addons="extensions"></div>
++      <!-- 7. Ads -->
++      <section class="step" data-step="ads" hidden>
++        <h2 data-l10n-id="nebbia-setup-ads-title"></h2>
++        <p class="lead" data-l10n-id="nebbia-setup-ads-text"></p>
++        <div class="cards two" role="radiogroup" data-choice="ads">
++          <button role="radio" class="option" data-value="block">
++            <strong data-l10n-id="nebbia-setup-ads-block"></strong>
++            <small data-l10n-id="nebbia-setup-ads-block-text"></small>
++          </button>
++          <button role="radio" class="option" data-value="show">
++            <strong data-l10n-id="nebbia-setup-ads-show"></strong>
++            <small data-l10n-id="nebbia-setup-ads-show-text"></small>
++          </button>
++        </div>
++        <p class="hint" data-l10n-id="nebbia-setup-ads-hint"></p>
 +      </section>
 +
 +      <!-- 8. Passwords -->
@@ -988,10 +969,10 @@ index 0000000000..e2284c43a2
 +</html>
 diff --git a/browser/components/nebbia/content/setup.mjs b/browser/components/nebbia/content/setup.mjs
 new file mode 100644
-index 0000000000..326a2a6d32
+index 0000000000..de62245ab2
 --- /dev/null
 +++ b/browser/components/nebbia/content/setup.mjs
-@@ -0,0 +1,556 @@
+@@ -0,0 +1,553 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -1013,7 +994,7 @@ index 0000000000..326a2a6d32
 +  "privacy",
 +  "search",
 +  "settings",
-+  "extensions",
++  "ads",
 +  "passwords",
 +  "done",
 +];
@@ -1042,14 +1023,8 @@ index 0000000000..326a2a6d32
 +const amo = slug =>
 +  `https://addons.mozilla.org/firefox/downloads/latest/${slug}/latest.xpi`;
 +
-+const EXTENSIONS = [
-+  ["uBlock0@raymondhill.net", "uBlock Origin", "ublock-origin", "ublock", "#800000"],
-+  ["addon@darkreader.org", "Dark Reader", "darkreader", "darkreader", "#2b2f3a"],
-+  ["gdpr@cavi.au.dk", "Consent-O-Matic", "consent-o-matic", "consent-o-matic", "#3b7d4f"],
-+  ["sponsorBlocker@ajay.app", "SponsorBlock", "sponsorblock", "sponsorblock", "#c0392b"],
-+  ["{b86e4813-687a-43e6-ab65-0bde4ab75758}", "LocalCDN", "localcdn-fork-of-decentraleyes", "localcdn", "#2e7d6b"],
-+  ["@testpilot-containers", "Multi-Account Containers", "multi-account-containers", "containers", "#5b4bb7"],
-+];
++// Bundled with Nebbia (addons.json): the ads question turns it on or off.
++const UBLOCK = ["uBlock0@raymondhill.net", "ublock-origin"];
 +
 +const PASSWORD_MANAGERS = [
 +  ["{446900e4-71c2-419f-a6a7-df9c091e268b}", "Bitwarden", "bitwarden-password-manager", "bitwarden", "#175ddc"],
@@ -1319,10 +1294,7 @@ index 0000000000..326a2a6d32
 +
 +async function addonControl(id, slug, key, name) {
 +  if (await addonState(id)) {
-+    return el("span", {
-+      class: "added",
-+      l10n: id == "uBlock0@raymondhill.net" ? "nebbia-setup-included" : "nebbia-setup-added",
-+    });
++    return el("span", { class: "added", l10n: "nebbia-setup-added" });
 +  }
 +  let button = el("button", {
 +    class: "ghost small",
@@ -1335,26 +1307,30 @@ index 0000000000..326a2a6d32
 +  return button;
 +}
 +
-+async function buildExtensions() {
-+  let box = $('[data-addons="extensions"]');
-+  let cards = [];
-+  for (let [id, name, slug, key, color] of EXTENSIONS) {
-+    cards.push(
-+      el(
-+        "div",
-+        { class: "addon", "data-id": id },
-+        monogram(name, color),
-+        el(
-+          "span",
-+          { class: "text-block" },
-+          el("strong", {}, name),
-+          el("small", { l10n: `nebbia-setup-ext-${key}` })
-+        ),
-+        await addonControl(id, slug, key, name)
-+      )
-+    );
++// Ads: uBlock Origin is on unless the user wants to see ads. Showing ads
++// disables it rather than removing it, so it can be turned back on.
++
++async function adsChoice() {
++  let addon = await AddonManager.getAddonByID(UBLOCK[0]);
++  return addon?.isActive ? "block" : "show";
++}
++
++async function buildAds() {
++  radio("ads", await adsChoice());
++}
++
++async function setAds(value) {
++  let addon = await AddonManager.getAddonByID(UBLOCK[0]);
++  if (value == "block") {
++    if (!addon) {
++      await install(UBLOCK[1]);
++    } else if (addon.userDisabled) {
++      await addon.enable();
++    }
++  } else if (value == "show" && addon && !addon.userDisabled) {
++    await addon.disable();
 +  }
-+  box.replaceChildren(...cards);
++  await buildAds();
 +}
 +
 +function passwordChoice() {
@@ -1432,12 +1408,13 @@ index 0000000000..326a2a6d32
 +const addonListener = {
 +  onInstalled: () => refreshAddons(),
 +  onEnabled: () => refreshAddons(),
++  onDisabled: () => refreshAddons(),
 +  onUninstalled: () => refreshAddons(),
 +};
 +
 +let refreshing = null;
 +function refreshAddons() {
-+  refreshing ??= Promise.all([buildExtensions(), buildPasswords()]).finally(
++  refreshing ??= Promise.all([buildAds(), buildPasswords()]).finally(
 +    () => (refreshing = null)
 +  );
 +}
@@ -1476,6 +1453,7 @@ index 0000000000..326a2a6d32
 +  tabs: setTabs,
 +  privacy: setPrivacy,
 +  search: id => setSearch(id).catch(console.error),
++  ads: value => setAds(value).catch(console.error),
 +  passwords: setPasswords,
 +};
 +
@@ -1544,7 +1522,7 @@ index 0000000000..326a2a6d32
 +    AddonManager.removeAddonListener(addonListener)
 +  );
 +  show(0);
-+  await Promise.all([buildSearch(), buildExtensions(), buildPasswords()]);
++  await Promise.all([buildSearch(), buildAds(), buildPasswords()]);
 +}
 +
 +init().catch(console.error);
@@ -1564,10 +1542,10 @@ index 0000000000..031edb61b3
 +    content/browser/nebbia/setup.mjs   (content/setup.mjs)
 diff --git a/browser/locales/en-US/browser/nebbia-setup.ftl b/browser/locales/en-US/browser/nebbia-setup.ftl
 new file mode 100644
-index 0000000000..73a9e49e33
+index 0000000000..4dc8563951
 --- /dev/null
 +++ b/browser/locales/en-US/browser/nebbia-setup.ftl
-@@ -0,0 +1,127 @@
+@@ -0,0 +1,125 @@
 +# This Source Code Form is subject to the terms of the Mozilla Public
 +# License, v. 2.0. If a copy of the MPL was not distributed with this
 +# file, You can obtain one at http://mozilla.org/MPL/2.0/.
@@ -1665,15 +1643,13 @@ index 0000000000..73a9e49e33
 +nebbia-setup-not-default = Another browser opens your links.
 +nebbia-setup-make-default = Make default
 +
-+nebbia-setup-extensions-title = Recommended extensions
-+nebbia-setup-extensions-text = Open source and widely used. Each one asks for its permissions before it is added.
-+nebbia-setup-ext-ublock = Blocks ads, trackers and malicious sites.
-+nebbia-setup-ext-darkreader = A dark theme for every website.
-+nebbia-setup-ext-consent-o-matic = Answers cookie banners for you, refusing what is not needed.
-+nebbia-setup-ext-sponsorblock = Skips sponsored segments in YouTube videos.
-+nebbia-setup-ext-localcdn = Serves common web libraries locally instead of from third parties.
-+nebbia-setup-ext-containers = Keeps sites apart, each with its own cookies.
-+nebbia-setup-included = Included
++nebbia-setup-ads-title = Do you want to see ads?
++nebbia-setup-ads-text = { -brand-short-name } comes with uBlock Origin, an open source content blocker.
++nebbia-setup-ads-block = No, block them
++nebbia-setup-ads-block-text = uBlock Origin stays on and also blocks trackers and known malicious sites.
++nebbia-setup-ads-show = Yes, show ads
++nebbia-setup-ads-show-text = uBlock Origin is turned off. Its malware lists stop too, and { -brand-short-name } has no other list of malicious sites.
++nebbia-setup-ads-hint = You can change this later in Add-ons and themes, where uBlock Origin can be turned on or off.
 +nebbia-setup-added = Added
 +# Variables:
 +#   $name (String) - Name of the extension

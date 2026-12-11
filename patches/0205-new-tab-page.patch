@@ -1,17 +1,17 @@
 Nebbia: the new tab page is fog and the logo.
 
-Nebbia turns Firefox's new tab page off (browser.newtabpage.enabled,
-prefs/nebbia.js): it runs in its own process and keeps a hidden copy
-preloaded, about 40 MB, for shortcuts, stories and weather that Nebbia
-already disables. Firefox then opens new tabs on blanktab.html, a white
-page; as in Zen, the address bar has the focus and the page is calm.
-
-This gives blanktab.html Nebbia's look: a stylesheet with three soft
-gradients and the logo, in light and dark. Still no script; the CSP adds
-only img-src chrome: for the logo. High contrast keeps the plain Canvas
+Nebbia uses Firefox's new tab page, also as the home page, for its search
+box and its pencil button (prefs/nebbia.js). This puts the fog of Nebbia's
+setup behind it: three soft gradients in light and dark, on the page itself
+so a wallpaper chosen from the pencil still covers it. A theme that colours
+the new tab keeps its colours, and high contrast keeps the plain Canvas
 colour.
 
-HTML and CSS only.
+blanktab.html, the "Blank page" choice in Settings → Home, gets the same
+fog and the logo: a stylesheet, still no script; the CSP adds only
+img-src chrome: for the logo.
+
+CSS and HTML only.
 
 diff --git a/browser/base/content/blanktab.css b/browser/base/content/blanktab.css
 new file mode 100644
@@ -65,3 +65,29 @@ index 769a943bea..15263b3bda 100644
          content/browser/browser.js                    (content/browser.js)
  *       content/browser/browser.xhtml                 (content/browser.xhtml)
          content/browser/browser-a11yUtils.js          (content/browser-a11yUtils.js)
+diff --git a/browser/extensions/newtab/content-src/styles/activity-stream.scss b/browser/extensions/newtab/content-src/styles/activity-stream.scss
+index 8f10dbbb7f..d7e06532f5 100644
+--- a/browser/extensions/newtab/content-src/styles/activity-stream.scss
++++ b/browser/extensions/newtab/content-src/styles/activity-stream.scss
+@@ -251,3 +251,21 @@ panel-list:not(:defined) {
+ @import '../components/Widgets/WidgetsRowAd';
+ 
+ // stylelint-enable no-invalid-position-at-import-rule
++
++// Nebbia: the fog of blanktab.css behind the page, unless a theme colours it.
++:root:not([lwt-newtab]) {
++  background:
++    radial-gradient(60% 50% at 20% 25%, light-dark(rgb(78 111 163 / 0.16), rgb(78 111 163 / 0.22)), transparent),
++    radial-gradient(55% 45% at 80% 70%, light-dark(rgb(134 188 200 / 0.2), rgb(54 64 122 / 0.3)), transparent),
++    radial-gradient(45% 40% at 55% 45%, light-dark(rgb(200 190 230 / 0.18), rgb(43 85 96 / 0.22)), transparent),
++    light-dark(#eef1f5, #12141a);
++  background-attachment: fixed;
++
++  body {
++    background-color: transparent;
++  }
++
++  @media (prefers-contrast), (forced-colors) {
++    background: Canvas;
++  }
++}

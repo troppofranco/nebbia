@@ -1,0 +1,24 @@
+Nebbia: no Firefox wallpapers on the new tab page.
+
+The new tab's pencil button offers wallpapers from the newtab-wallpapers-v2
+Remote Settings collection (bundled dump, pictures from the attachments
+CDN). Its "firefox" category is Firefox's fox art, and the branding turns
+its title into "Nebbia": a Nebbia category full of Firefox's mascot. This
+drops the category when the records are read; the other categories, the
+solid colours and "Add an image" stay.
+
+Chrome JS only, one line.
+
+diff --git a/browser/extensions/newtab/lib/Wallpapers/WallpaperFeed.sys.mjs b/browser/extensions/newtab/lib/Wallpapers/WallpaperFeed.sys.mjs
+index aae376d2cb..f7d37b25ea 100644
+--- a/browser/extensions/newtab/lib/Wallpapers/WallpaperFeed.sys.mjs
++++ b/browser/extensions/newtab/lib/Wallpapers/WallpaperFeed.sys.mjs
+@@ -433,6 +433,8 @@ export class WallpaperFeed {
+       );
+       records = [];
+     }
++    // Nebbia: no "firefox" category, whose pictures are Firefox's fox art.
++    records = records.filter(record => record.category != "firefox");
+ 
+     const customWallpaperEnabled = Services.prefs.getBoolPref(
+       PREF_WALLPAPERS_CUSTOM_WALLPAPER_ENABLED
