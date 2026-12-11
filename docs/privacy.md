@@ -168,7 +168,8 @@ Nebbia non ha connessioni fuori dal proxy e nessuna verso Google.
 
 Limiti: vede solo ciò che succede in quei minuti (i timer giornalieri no);
 il traffico UDP diverso dal DNS (WebRTC, HTTP/3) non passa dal proxy, ma
-richiede una risoluzione del nome che il log mostra. In CI gira sulla build
-di release prima di ogni pubblicazione (`.github/workflows/release.yml`).
+richiede una risoluzione del nome che il log mostra. Gira sul pacchetto
+estratto prima di ogni pubblicazione: in locale, finché le release si
+compilano sulla macchina del maintainer, o in `.github/workflows/release.yml`.
 Non vede `nebbia-updater`, che è un processo a parte: i suoi host sono in
 [net/nebbia.md](net/nebbia.md).

@@ -75,7 +75,8 @@ Tutte sono state fatte a mano, non dal workflow:
   chiave, quindi rifiutano l'installazione automatica: chi usa il tarball
   aggiorna a mano un'ultima volta. La 162.0-4 è la prima con la chiave vera
   nell'updater (controllato sul binario del pacchetto), e il suo tarball è
-  firmato prima della pubblicazione;
+  firmato prima della pubblicazione da `.github/workflows/sign.yml`
+  ([updates.md](updates.md));
 - integrità: `SHA256SUMS` nella release, e lo SHA-256 del tarball scritto
   nel PKGBUILD.
 

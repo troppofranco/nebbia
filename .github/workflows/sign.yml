@@ -1,0 +1,73 @@
+# Sign a release built on the maintainer's machine (docs/updates.md): the
+# draft release must already hold nebbia-<version>-linux-x86_64.tar.xz and
+# SHA256SUMS. Started by hand:
+#   gh workflow run sign.yml -f tag=v162.0-4
+# The signature is added to the draft; publishing stays a manual step.
+#
+# Secrets: MINISIGN_SECRET_KEY (the contents of the minisign secret key
+# file) and MINISIGN_PASSWORD.
+name: sign
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, e.g. v162.0-4"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sign-${{ inputs.tag }}
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Tag format
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+(\.[0-9]+)*-[0-9]+$ ]] || { echo "not a release tag: $TAG"; exit 1; }
+      # The updater of the tagged commit, with its built-in key, verifies
+      # the signature below.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+      - name: Draft without a signature
+        run: |
+          [ "$(gh release view "$TAG" --json isDraft -q .isDraft)" = true ] || { echo "$TAG is not a draft release"; exit 1; }
+          if gh release view "$TAG" --json assets -q '.assets[].name' | grep -q '\.minisig$'; then echo "$TAG is already signed"; exit 1; fi
+      - name: System packages
+        run: sudo apt-get update && sudo apt-get install -y minisign
+      - name: Toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: nebbia-updater
+        run: cargo build --release --locked -p nebbia-updater
+      - name: Download and check the package
+        run: |
+          V="${TAG#v}" && P="nebbia-$V-linux-x86_64.tar.xz"
+          mkdir dist && cd dist
+          gh release download "$TAG" -p "$P" -p SHA256SUMS
+          sha256sum -c --ignore-missing --strict SHA256SUMS
+          grep -q "  $P\$" SHA256SUMS || { echo "SHA256SUMS does not list $P"; exit 1; }
+          [ "$(tar -xJOf "$P" nebbia/nebbia-release)" = "$V" ] || { echo "nebbia-release in $P is not $V"; exit 1; }
+      - name: Sign
+        env:
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+          MINISIGN_PASSWORD: ${{ secrets.MINISIGN_PASSWORD }}
+        run: |
+          trap 'rm -f "$RUNNER_TEMP/nebbia.key"' EXIT
+          umask 077 && printf '%s\n' "$MINISIGN_SECRET_KEY" > "$RUNNER_TEMP/nebbia.key"
+          V="${TAG#v}" && P="nebbia-$V-linux-x86_64.tar.xz"
+          printf '%s\n' "$MINISIGN_PASSWORD" | minisign -S -s "$RUNNER_TEMP/nebbia.key" -m "dist/$P" -t "nebbia $V $P"
+      - name: Verify with nebbia-updater
+        run: ./target/release/nebbia-updater verify "dist/nebbia-${TAG#v}-linux-x86_64.tar.xz"
+      - name: Upload the signature
+        run: gh release upload "$TAG" "dist/nebbia-${TAG#v}-linux-x86_64.tar.xz.minisig"

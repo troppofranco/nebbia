@@ -1,7 +1,9 @@
-# Build, package, sign and upload a Linux release when a v<firefox>-<n> tag
-# is pushed (docs/updates.md). The release is created as a draft: the
-# updater ignores drafts, so nothing reaches users until a maintainer has
-# looked at it and published it by hand.
+# Build, package, sign and upload a Linux release (docs/updates.md). Started
+# by hand on a v<firefox>-<n> tag (gh workflow run release.yml --ref <tag>),
+# not on every tag push: the standard runner cannot build Firefox, and the
+# releases are built on the maintainer's machine and signed by sign.yml.
+# The release is created as a draft: the updater ignores drafts, so nothing
+# reaches users until a maintainer has looked at it and published it by hand.
 #
 # Secrets: MINISIGN_SECRET_KEY (the contents of the minisign secret key
 # file) and MINISIGN_PASSWORD. The public half must be committed as
@@ -9,8 +11,7 @@
 name: release
 
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -27,6 +28,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Started on a tag
+        run: |
+          [ "$GITHUB_REF_TYPE" = tag ] || { echo "run it with --ref <tag>"; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # Before hours of build: without a real key the last steps must fail.
       - name: Release key present

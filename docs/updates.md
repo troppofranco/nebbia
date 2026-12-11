@@ -173,7 +173,11 @@ cargo build --release -p nb-tool -p nebbia-updater
 insieme, thin), niente test né simboli di debug. Niente PGO: richiede una
 build strumentata fatta girare con un display, che la CI non ha ancora.
 
-`.github/workflows/release.yml` parte al push di un tag `v*`:
+`.github/workflows/release.yml` si avvia a mano su un tag
+(`gh workflow run release.yml --ref v161.0.1-2`), non a ogni push di tag: il
+runner standard non riesce a compilare Firefox, e senza
+`NEBBIA_RELEASE_RUNNER` partirebbe una build di ore destinata a fallire.
+Passi:
 
 1. compila `nb-tool` e `nebbia-updater` (`--locked`);
 2. `nb-tool fetch` (SHA-256 verificato), `apply`, `mach bootstrap`, `build`
@@ -193,10 +197,51 @@ di net-audit. Una build completa con LTO richiede circa 40 GB di disco e ore
 su un runner standard: la variabile di repository `NEBBIA_RELEASE_RUNNER`
 sceglie un runner più grande.
 
+### Release compilate in locale, firmate in CI
+
+Finché non c'è un runner abbastanza grande, le release si compilano sulla
+macchina del maintainer e `.github/workflows/sign.yml` le firma, così la
+password della chiave non va scritta a ogni release:
+
+1. in locale: `nb-tool package --tag <tag>`, il pacchetto Arch
+   ([packaging.md](packaging.md)), `SHA256SUMS`, il tag su GitHub e una
+   release **in bozza** con tarball, pacchetto e `SHA256SUMS`;
+2. `gh workflow run sign.yml -f tag=<tag>`. Il workflow:
+   - accetta solo una release in bozza senza `.minisig`;
+   - compila `nebbia-updater` dal commit del tag (`--locked`);
+   - scarica il tarball dalla bozza, controlla `SHA256SUMS` e che
+     `nebbia-release` dentro il tarball sia la versione del tag;
+   - firma con minisign dai secrets `MINISIGN_SECRET_KEY` e
+     `MINISIGN_PASSWORD`, con il trusted comment
+     `nebbia <versione> <file>` (la chiave sta su disco solo per quel passo,
+     con `umask 077`);
+   - verifica con `nebbia-updater verify` e carica la firma nella bozza;
+3. si controlla la bozza e la si pubblica a mano.
+
+I secrets si impostano una volta, dalla macchina che ha la chiave (il
+secondo comando chiede la password senza mostrarla e senza lasciarla nella
+cronologia):
+
+```sh
+gh secret set MINISIGN_SECRET_KEY < ~/.minisign/nebbia-release.key
+gh secret set MINISIGN_PASSWORD
+```
+
+Il workflow firma quello che trova nella bozza: il controllo di
+`SHA256SUMS` prende un file corrotto, non uno sostituito, perché vengono
+dallo stesso posto. La garanzia è che solo chi può scrivere nel repository
+può caricare file nelle release e avviare il workflow.
+
 ## Cosa non copre
 
-- chi ha sia l'account GitHub sia la chiave segreta può pubblicare un
-  aggiornamento: la chiave va tenuta fuori da GitHub, tranne il secret;
+- con la chiave nei secrets, **chi controlla l'account GitHub del
+  maintainer** (o un token con permesso di scrittura sul repository) può
+  firmare e pubblicare un aggiornamento che gli updater installano da soli.
+  Servono quindi l'autenticazione a due fattori sull'account e nessun
+  collaboratore con permesso di scrittura che non sia fidato. I secrets non
+  si possono rileggere da GitHub, ma un workflow modificato potrebbe usarli:
+  `sign.yml` gira solo su `workflow_dispatch`, che richiede lo stesso
+  permesso di scrittura;
 - un attacco di "congelamento" (far credere all'updater che l'ultima release
   sia una vecchia) fa solo dire "aggiornato": niente viene installato, ma
   l'utente non riceve la nuova. Lo limita solo HTTPS verso GitHub; non c'è
