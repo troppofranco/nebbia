@@ -3,13 +3,13 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #
 # Arch Linux / CachyOS package of the release tarball (docs/packaging.md).
-# The Nebbia version 162.0-3 is pkgver 162.0, pkgrel 3. Installed system
+# The Nebbia version 162.0-4 is pkgver 162.0, pkgrel 4. Installed system
 # wide in /opt/nebbia, owned by root: updates come through pacman, and the
 # in-browser notification only says that a release is out.
 
 pkgname=nebbia-bin
 pkgver=162.0
-pkgrel=3
+pkgrel=4
 pkgdesc="Privacy-focused web browser based on Firefox, with a Zen-like interface"
 arch=('x86_64')
 url="https://github.com/troppofranco/nebbia"
@@ -20,7 +20,7 @@ conflicts=('nebbia')
 options=('!strip' '!debug')
 source=("https://github.com/troppofranco/nebbia/releases/download/v${pkgver}-${pkgrel}/nebbia-${pkgver}-${pkgrel}-linux-x86_64.tar.xz"
         "nebbia.desktop")
-sha256sums=('495eecdbed00b9d7cd2fca996ec66e7ed632cc5869c21c7adc7cadcf94804290'
+sha256sums=('cc435bedb88d51741bdaf0fcb8a96cc5a170ae44fb2c8c03d7ec70362260b2ac'
             'e2cd38f2d69313db284a9743c0538c0e5ab911c012177f783296e6707abc70f3')
 
 package() {
