@@ -2,7 +2,9 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! The latest release on GitHub and the two files Nebbia needs from it.
+//! The latest release on GitHub and the files Nebbia needs from it: the
+//! tarball and, for installations from the Arch package, that package, each
+//! with its minisign signature.
 //!
 //! Only HTTPS, only GitHub hosts (after redirects too), and bounded sizes.
 //! None of this is what makes an update trustworthy: the minisign signature
@@ -52,13 +54,22 @@ struct ApiAsset {
     browser_download_url: String,
 }
 
+/// A package of a release and its signature.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Asset {
+    /// File name, also part of the signed trusted comment.
+    pub name: String,
+    pub url: String,
+    pub signature_url: String,
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct Release {
     pub version: Version,
-    /// File name of the package, also part of the signed trusted comment.
-    pub package_name: String,
-    pub package_url: String,
-    pub signature_url: String,
+    pub tarball: Asset,
+    /// The Arch package, if the release has it with a signature (releases
+    /// before 162.0-5 do not).
+    pub arch: Option<Asset>,
 }
 
 /// File name of the Linux x86-64 package of `version`.
@@ -66,15 +77,29 @@ pub fn package_name(version: &Version) -> String {
     format!("nebbia-{version}-linux-x86_64.tar.xz")
 }
 
-/// The version in a package file name (the inverse of `package_name`).
+/// File name of the Arch Linux package of `version` (packaging/arch).
+pub fn arch_package_name(version: &Version) -> String {
+    format!("nebbia-bin-{version}-x86_64.pkg.tar.zst")
+}
+
+/// The version in a package file name, tarball or Arch package (the
+/// inverse of `package_name` and `arch_package_name`).
 pub fn version_of_package(name: &str) -> Result<Version> {
-    let version: Version = name
-        .strip_prefix("nebbia-")
-        .and_then(|n| n.strip_suffix("-linux-x86_64.tar.xz"))
+    let (version, make): (_, fn(&Version) -> String) =
+        if let Some(rest) = name.strip_prefix("nebbia-bin-") {
+            (rest.strip_suffix("-x86_64.pkg.tar.zst"), arch_package_name)
+        } else {
+            (
+                name.strip_prefix("nebbia-")
+                    .and_then(|n| n.strip_suffix("-linux-x86_64.tar.xz")),
+                package_name,
+            )
+        };
+    let version: Version = version
         .with_context(|| format!("{name:?} is not a Nebbia package name"))?
         .parse()?;
     ensure!(
-        package_name(&version) == name,
+        make(&version) == name,
         "{name:?} is not a Nebbia package name"
     );
     Ok(version)
@@ -88,21 +113,26 @@ pub fn parse_release(json: &str) -> Result<Release> {
         "the latest release is a draft or a pre-release"
     );
     let version = Version::from_tag(&release.tag_name)?;
-    let package_name = package_name(&version);
-    let signature_name = format!("{package_name}.minisig");
     let url_of = |name: &str| {
         release
             .assets
             .iter()
             .find(|a| a.name == name)
             .map(|a| a.browser_download_url.clone())
-            .with_context(|| format!("release {} has no {name}", release.tag_name))
     };
+    let asset = |name: String| {
+        Some(Asset {
+            url: url_of(&name)?,
+            signature_url: url_of(&format!("{name}.minisig"))?,
+            name,
+        })
+    };
+    let tarball = package_name(&version);
     Ok(Release {
-        package_url: url_of(&package_name)?,
-        signature_url: url_of(&signature_name)?,
+        tarball: asset(tarball.clone())
+            .with_context(|| format!("release {} has no signed {tarball}", release.tag_name))?,
+        arch: asset(arch_package_name(&version)),
         version,
-        package_name,
     })
 }
 
@@ -215,21 +245,17 @@ impl Client {
         parse_release(std::str::from_utf8(&json).context("release is not UTF-8")?)
     }
 
-    pub fn signature(&self, release: &Release) -> Result<String> {
+    pub fn signature(&self, asset: &Asset) -> Result<String> {
         let data = self.get(
-            &release.signature_url,
+            &asset.signature_url,
             MAX_SIGNATURE,
             "application/octet-stream",
         )?;
         String::from_utf8(data).context("signature is not UTF-8")
     }
 
-    pub fn package(&self, release: &Release) -> Result<Vec<u8>> {
-        self.get(
-            &release.package_url,
-            MAX_PACKAGE,
-            "application/octet-stream",
-        )
+    pub fn package(&self, asset: &Asset) -> Result<Vec<u8>> {
+        self.get(&asset.url, MAX_PACKAGE, "application/octet-stream")
     }
 }
 
@@ -250,8 +276,28 @@ mod tests {
     fn picks_package_and_signature() {
         let r = parse_release(JSON).unwrap();
         assert_eq!(r.version.to_string(), "161.0.1-2");
-        assert_eq!(r.package_name, "nebbia-161.0.1-2-linux-x86_64.tar.xz");
-        assert!(r.signature_url.ends_with(".minisig"));
+        assert_eq!(r.tarball.name, "nebbia-161.0.1-2-linux-x86_64.tar.xz");
+        assert!(r.tarball.signature_url.ends_with(".tar.xz.minisig"));
+        assert_eq!(r.arch, None);
+    }
+
+    #[test]
+    fn picks_the_signed_arch_package() {
+        let pkg = "nebbia-bin-161.0.1-2-x86_64.pkg.tar.zst";
+        let with = |names: &[&str]| {
+            let extra: String = names
+                .iter()
+                .map(|n| format!(r#",{{"name": "{n}", "browser_download_url": "https://github.com/o/r/releases/download/v161.0.1-2/{n}"}}"#))
+                .collect();
+            parse_release(&JSON.replace("\n        ]}", &format!("{extra}]}}"))).unwrap()
+        };
+        let r = with(&[pkg, &format!("{pkg}.minisig")]);
+        let arch = r.arch.unwrap();
+        assert_eq!(arch.name, pkg);
+        assert!(arch.url.ends_with(".pkg.tar.zst"));
+        assert!(arch.signature_url.ends_with(".pkg.tar.zst.minisig"));
+        // Without its signature the package is not offered.
+        assert_eq!(with(&[pkg]).arch, None);
     }
 
     #[test]
@@ -270,6 +316,10 @@ mod tests {
         assert_eq!(v.to_string(), "161.0.1-2");
         assert!(version_of_package("nebbia-161.0.1-2-linux-x86_64.tar.gz").is_err());
         assert!(version_of_package("nebbia-161.00.1-2-linux-x86_64.tar.xz").is_err());
+        let v = version_of_package("nebbia-bin-161.0.1-2-x86_64.pkg.tar.zst").unwrap();
+        assert_eq!(v.to_string(), "161.0.1-2");
+        assert!(version_of_package("nebbia-bin-161.0.1-2-x86_64.pkg.tar.xz").is_err());
+        assert!(version_of_package("nebbia-bin-161.0.1-2-linux-x86_64.tar.xz").is_err());
     }
 
     #[test]

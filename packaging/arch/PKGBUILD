@@ -3,13 +3,15 @@
 # file, You can obtain one at https://mozilla.org/MPL/2.0/.
 #
 # Arch Linux / CachyOS package of the release tarball (docs/packaging.md).
-# The Nebbia version 162.0-4 is pkgver 162.0, pkgrel 4. Installed system
-# wide in /opt/nebbia, owned by root: updates come through pacman, and the
-# in-browser notification only says that a release is out.
+# The Nebbia version 162.0-5 is pkgver 162.0, pkgrel 5. Installed system
+# wide in /opt/nebbia, owned by root: updates go through pacman. The
+# nebbia-package file tells nebbia-updater so: Install in the update dialog
+# then downloads this package, verifies its minisign signature and runs
+# pkexec pacman -U (docs/updates.md).
 
 pkgname=nebbia-bin
 pkgver=162.0
-pkgrel=4
+pkgrel=5
 pkgdesc="Privacy-focused web browser based on Firefox, with a Zen-like interface"
 arch=('x86_64')
 url="https://github.com/troppofranco/nebbia"
@@ -20,12 +22,13 @@ conflicts=('nebbia')
 options=('!strip' '!debug')
 source=("https://github.com/troppofranco/nebbia/releases/download/v${pkgver}-${pkgrel}/nebbia-${pkgver}-${pkgrel}-linux-x86_64.tar.xz"
         "nebbia.desktop")
-sha256sums=('cc435bedb88d51741bdaf0fcb8a96cc5a170ae44fb2c8c03d7ec70362260b2ac'
+sha256sums=('60c793d26dd3b80cc50462f20492488279536a6211e5757015f2a19922a93685'
             'e2cd38f2d69313db284a9743c0538c0e5ab911c012177f783296e6707abc70f3')
 
 package() {
   install -d "$pkgdir/opt" "$pkgdir/usr/bin"
   cp -a nebbia "$pkgdir/opt/nebbia"
+  echo arch > "$pkgdir/opt/nebbia/nebbia-package"
   ln -s /opt/nebbia/nebbia "$pkgdir/usr/bin/nebbia"
   install -Dm644 nebbia.desktop "$pkgdir/usr/share/applications/nebbia.desktop"
   for size in 16 32 48 64 128; do

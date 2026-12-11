@@ -1,4 +1,4 @@
-Nebbia: update notifications through nebbia-updater.
+Nebbia: update dialog through nebbia-updater.
 
 Mozilla's updater is off (--disable-updater: it asks aus5.mozilla.org,
 which does not know Nebbia). Without this, nothing would tell users that a
@@ -10,12 +10,65 @@ builds, which run nothing.
 
 The browser does no update networking: nebbia-updater (crates/updater)
 talks to GitHub and verifies the minisign signature. When a release is out
-a notification offers "Update and restart", which hands the work to
-nebbia-updater update --wait-pid --restart-profile and quits: the updater
-installs once Nebbia is gone and starts it again in any case. If the
-installation is not writable by the user (a system package), the
-notification only says that an update is out and how to install it. Off with nebbia.updates.enabled. See docs/updates.md.
+a window-modal dialog (gDialogBox, content/update.html) shows the version,
+a link to the release on GitHub and three buttons:
+- Install hands the work to nebbia-updater update --wait-pid
+  --restart-profile and quits: the updater installs once Nebbia is gone
+  (replacing a tarball installation, or with pkexec pacman -U for the Arch
+  package) and starts it again in any case. If that fails it leaves a
+  report in the profile, shown by the same dialog at the next start;
+- Remind me later: no dialog for 24 hours (nebbia.updates.remindAt);
+- Skip this version: never for that version (nebbia.updates.skippedVersion).
+Installations neither writable nor from the Arch package only get the text
+and the last two buttons. Help > Check for Updates runs the same check on
+demand, ignoring later and skip; it is a menubar item (browser-menubar.*)
+that the app menu's Help view clones (panelUI.js). Off with
+nebbia.updates.enabled. See docs/updates.md.
 
+diff --git a/browser/base/content/browser-menubar.inc.xhtml b/browser/base/content/browser-menubar.inc.xhtml
+index 13494ad741..24bf99acf6 100644
+--- a/browser/base/content/browser-menubar.inc.xhtml
++++ b/browser/base/content/browser-menubar.inc.xhtml
+@@ -473,6 +473,9 @@
+                 data-l10n-id="menu-referrals2"
+                 appmenu-data-l10n-id="appmenu-referrals2"/>
+ #endif
++      <menuitem id="nebbiaCheckForUpdates"
++                data-l10n-id="nebbia-menu-check-updates"
++                appmenu-data-l10n-id="nebbia-appmenu-check-updates"/>
+       <menuseparator id="aboutSeparator"/>
+       <menuitem id="aboutName"
+                 data-l10n-id="menu-about"
+diff --git a/browser/base/content/browser-menubar.js b/browser/base/content/browser-menubar.js
+index a31ffe4eeb..957ee36724 100644
+--- a/browser/base/content/browser-menubar.js
++++ b/browser/base/content/browser-menubar.js
+@@ -108,6 +108,13 @@ document.addEventListener(
+         case "aboutName":
+           openAboutDialog();
+           break;
++        case "nebbiaCheckForUpdates":
++          ChromeUtils.importESModule(
++            "moz-src:///browser/components/nebbia/NebbiaUpdates.sys.mjs"
++          )
++            .NebbiaUpdates.checkByUser(window)
++            .catch(console.error);
++          break;
+         case "menu_referralsPage":
+           // Ensure the referrals pref is enabled
+           if (Services.prefs.getBoolPref("browser.referrals.enabled")) {
+diff --git a/browser/base/content/browser.xhtml b/browser/base/content/browser.xhtml
+index affd4bf485..c29d81227a 100644
+--- a/browser/base/content/browser.xhtml
++++ b/browser/base/content/browser.xhtml
+@@ -72,6 +72,7 @@
+   <link rel="localization" href="browser/identityCredentialNotification.ftl" />
+   <link rel="localization" href="browser/ipProtection.ftl"/>
+   <link rel="localization" href="browser/menubar.ftl"/>
++  <link rel="localization" href="browser/nebbia-updates.ftl"/>
+   <link rel="localization" href="browser/openTabs.ftl"/>
+   <link rel="localization" href="browser/originControls.ftl"/>
+   <link rel="localization" href="browser/panelUI.ftl"/>
 diff --git a/browser/components/BrowserComponents.manifest b/browser/components/BrowserComponents.manifest
 index e68056acb9..5b9527d911 100644
 --- a/browser/components/BrowserComponents.manifest
@@ -28,12 +81,39 @@ index e68056acb9..5b9527d911 100644
  category browser-idle-startup resource://gre/modules/RFPHelper.sys.mjs RFPHelper.init
  category browser-idle-startup resource://gre/modules/Blocklist.sys.mjs Blocklist.loadBlocklistAsync
  category browser-idle-startup moz-src:///security/manager/ssl/RemoteSecuritySettings.sys.mjs RemoteSecuritySettings.init
+diff --git a/browser/components/customizableui/content/panelUI.js b/browser/components/customizableui/content/panelUI.js
+index fb77346559..8d5297c72e 100644
+--- a/browser/components/customizableui/content/panelUI.js
++++ b/browser/components/customizableui/content/panelUI.js
+@@ -47,7 +47,7 @@ const HELP_VIEW_GROUPS = [
+   ],
+   ["helpSafeMode", "troubleShooting"],
+   ["feedbackPage", "helpSwitchDevice"],
+-  ["aboutName", "menu_referralsPage"],
++  ["nebbiaCheckForUpdates", "aboutName", "menu_referralsPage"],
+ ];
+ 
+ /**
+@@ -939,6 +939,13 @@ const PanelUI = {
+       case "appMenu_aboutName":
+         openAboutDialog();
+         break;
++      case "appMenu_nebbiaCheckForUpdates":
++        ChromeUtils.importESModule(
++          "moz-src:///browser/components/nebbia/NebbiaUpdates.sys.mjs"
++        )
++          .NebbiaUpdates.checkByUser(window)
++          .catch(console.error);
++        break;
+       case "appMenu_helpPolicySupport":
+         openTrustedLinkIn(Services.policies.getSupportMenu().URL.href, "tab");
+         break;
 diff --git a/browser/components/nebbia/NebbiaUpdates.sys.mjs b/browser/components/nebbia/NebbiaUpdates.sys.mjs
 new file mode 100644
-index 0000000000..b94d485e89
+index 0000000000..6a23699989
 --- /dev/null
 +++ b/browser/components/nebbia/NebbiaUpdates.sys.mjs
-@@ -0,0 +1,127 @@
+@@ -0,0 +1,270 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -46,27 +126,69 @@ index 0000000000..b94d485e89
 +});
 +
 +const PREF_ENABLED = "nebbia.updates.enabled";
++const PREF_SKIPPED = "nebbia.updates.skippedVersion";
++const PREF_REMIND_AT = "nebbia.updates.remindAt";
 +const UPDATER = "nebbia-updater";
++const KIND_FILE = "nebbia-package";
++const VERSION_FILE = "nebbia-release";
++const FAILURE_FILE = "nebbia-update-failed.json";
 +const EXIT_UPDATE_AVAILABLE = 10;
 +const CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000;
-+const NOTIFICATION = "nebbia-update-available";
++const REMIND_LATER_S = 24 * 60 * 60;
 +const VERSION_RE = /^\d+(\.\d+){1,3}-\d+$/;
++const REPO_URL = "https://github.com/troppofranco/nebbia";
++const DIALOG_URL = "chrome://browser/content/nebbia/update.html";
 +
 +/**
 + * Update notifications. The browser does no update networking itself: it
 + * runs nebbia-updater (next to the nebbia binary in release packages, absent
-+ * from development builds) to ask whether a newer release exists,
-+ * and, when the user accepts, to download, verify, install it and start
-+ * Nebbia again once it has quit. See docs/updates.md.
++ * from development builds) to ask whether a newer release exists and, when
++ * the user picks Install, to download, verify and install it once Nebbia
++ * has quit, then start Nebbia again. See docs/updates.md.
 + */
 +export const NebbiaUpdates = {
 +  _started: false,
 +  _updating: false,
++  _showing: false,
++
++  _binFile(name) {
++    let file = Services.dirsvc.get("GreBinD", Ci.nsIFile);
++    file.append(name);
++    return file;
++  },
 +
 +  get updater() {
-+    let file = Services.dirsvc.get("GreBinD", Ci.nsIFile);
-+    file.append(UPDATER);
-+    return file;
++    return this._binFile(UPDATER);
++  },
++
++  /**
++   * How Install works here: "self" (a tarball the user can replace),
++   * "pacman" (the Arch package: pkexec pacman -U) or "manual" (anything
++   * else, such as another distribution's package).
++   */
++  async installMethod() {
++    let kindFile = this._binFile(KIND_FILE);
++    if (kindFile.exists()) {
++      let kind = (await IOUtils.readUTF8(kindFile.path)).trim();
++      let tools = ["/usr/bin/pkexec", "/usr/bin/pacman"];
++      let ok = await Promise.all(tools.map(path => IOUtils.exists(path)));
++      return kind == "arch" && ok.every(Boolean) ? "pacman" : "manual";
++    }
++    // nebbia-updater swaps the whole installation directory: it renames it
++    // inside its parent, so both must be writable.
++    let install = this.updater.parent;
++    return install.isWritable() && install.parent?.isWritable()
++      ? "self"
++      : "manual";
++  },
++
++  async installedVersion() {
++    try {
++      let text = await IOUtils.readUTF8(this._binFile(VERSION_FILE).path);
++      return VERSION_RE.test(text.trim()) ? text.trim() : "";
++    } catch {
++      return "";
++    }
 +  },
 +
 +  init() {
@@ -74,6 +196,7 @@ index 0000000000..b94d485e89
 +      return;
 +    }
 +    this._started = true;
++    this.showFailure().catch(console.error);
 +    this.check().catch(console.error);
 +    lazy.setInterval(
 +      () => this.check().catch(console.error),
@@ -81,61 +204,161 @@ index 0000000000..b94d485e89
 +    );
 +  },
 +
++  /**
++   * Runs `nebbia-updater check`. Returns { version } when a newer release
++   * exists, { version: "" } when up to date, or { error } when the check
++   * failed.
++   */
++  async runCheck() {
++    let proc = await lazy.Subprocess.call({
++      command: this.updater.path,
++      arguments: ["check"],
++      stderr: "pipe",
++    });
++    let readAll = async pipe => {
++      let text = "";
++      let chunk;
++      while ((chunk = await pipe.readString())) {
++        text += chunk;
++      }
++      return text;
++    };
++    let [stdout, stderr] = await Promise.all([
++      readAll(proc.stdout),
++      readAll(proc.stderr),
++    ]);
++    let { exitCode } = await proc.wait();
++    let version = stdout.trim();
++    if (exitCode == EXIT_UPDATE_AVAILABLE && VERSION_RE.test(version)) {
++      return { version };
++    }
++    if (exitCode == 0) {
++      return { version: "" };
++    }
++    let lines = stderr.trim().split("\n");
++    return { error: lines[lines.length - 1] || `exit code ${exitCode}` };
++  },
++
++  /** The periodic check: quiet unless a release the user wants is out. */
 +  async check() {
-+    let updater = this.updater;
-+    if (!Services.prefs.getBoolPref(PREF_ENABLED, true) || !updater.exists()) {
++    if (!Services.prefs.getBoolPref(PREF_ENABLED, true)) {
 +      return;
 +    }
-+    let proc = await lazy.Subprocess.call({
-+      command: updater.path,
-+      arguments: ["check"],
-+    });
-+    let output = "";
-+    let chunk;
-+    while ((chunk = await proc.stdout.readString())) {
-+      output += chunk;
++    if (!this.updater.exists()) {
++      return;
 +    }
-+    let { exitCode } = await proc.wait();
-+    let version = output.trim();
-+    if (exitCode == EXIT_UPDATE_AVAILABLE && VERSION_RE.test(version)) {
-+      await this.notify(version);
++    let { version } = await this.runCheck();
++    if (!version) {
++      return;
++    }
++    if (Services.prefs.getStringPref(PREF_SKIPPED, "") == version) {
++      return;
++    }
++    let now = Math.floor(Date.now() / 1000);
++    if (now < Services.prefs.getIntPref(PREF_REMIND_AT, 0)) {
++      return;
++    }
++    await this.showDialog({ mode: "available", version });
++  },
++
++  /** Help > Check for Updates: always answers, ignores later and skip. */
++  async checkByUser(win) {
++    if (!this.updater.exists()) {
++      await this.showDialog({ mode: "unsupported" }, win);
++      return;
++    }
++    let result = await this.runCheck().catch(e => ({ error: String(e) }));
++    if (result.error) {
++      await this.showDialog({ mode: "error", error: result.error }, win);
++    } else if (result.version) {
++      await this.showDialog(
++        { mode: "available", version: result.version },
++        win
++      );
++    } else {
++      await this.showDialog({ mode: "uptodate" }, win);
 +    }
 +  },
 +
-+  async notify(version) {
-+    let win = lazy.BrowserWindowTracker.getTopWindow();
-+    if (!win || win.gNotificationBox.getNotificationWithValue(NOTIFICATION)) {
++  /** Shows what nebbia-updater left in the profile after a failed update. */
++  async showFailure() {
++    let path = PathUtils.join(PathUtils.profileDir, FAILURE_FILE);
++    let report;
++    try {
++      report = await IOUtils.readJSON(path);
++    } catch {
 +      return;
 +    }
-+    win.MozXULElement.insertFTLIfNeeded("browser/nebbia-updates.ftl");
-+    // nebbia-updater swaps the whole installation directory: it renames it
-+    // inside its parent, so both must be writable (a directory owned by the
-+    // user in a parent owned by root, such as /opt, is not enough).
-+    let install = this.updater.parent;
-+    let canInstall = install.isWritable() && install.parent?.isWritable();
-+    let buttons = canInstall
-+      ? [
-+          {
-+            "l10n-id": "nebbia-update-restart",
-+            callback: () => {
-+              this.updateAndRestart().catch(console.error);
-+              return true;
-+            },
-+          },
-+        ]
-+      : [];
-+    await win.gNotificationBox.appendNotification(
-+      NOTIFICATION,
-+      {
-+        label: {
-+          "l10n-id": canInstall
-+            ? "nebbia-update-available"
-+            : "nebbia-update-available-manual",
-+          "l10n-args": { version },
-+        },
-+        priority: win.gNotificationBox.PRIORITY_INFO_HIGH,
++    await IOUtils.remove(path);
++    let version = VERSION_RE.test(report?.version ?? "") ? report.version : "";
++    await this.showDialog({
++      mode: "failed",
++      version,
++      error: String(report?.error ?? ""),
++    });
++  },
++
++  async showDialog(info, win = lazy.BrowserWindowTracker.getTopWindow()) {
++    if (!win || this._showing) {
++      return;
++    }
++    this._showing = true;
++    let args;
++    try {
++      args = {
++        ...info,
++        installed: await this.installedVersion(),
++        method: await this.installMethod(),
++        choice: null,
++      };
++      if (args.version) {
++        args.releaseUrl = `${REPO_URL}/releases/tag/v${args.version}`;
++      }
++      await win.gDialogBox.open(DIALOG_URL, args);
++    } finally {
++      this._showing = false;
++    }
++    switch (args.choice) {
++      case "install":
++        await this.updateAndRestart();
++        break;
++      case "later":
++        Services.prefs.setIntPref(
++          PREF_REMIND_AT,
++          Math.floor(Date.now() / 1000) + REMIND_LATER_S
++        );
++        break;
++      case "skip":
++        Services.prefs.setStringPref(PREF_SKIPPED, info.version);
++        break;
++      case "release":
++        this.openRelease(win, args);
++        break;
++    }
++  },
++
++  /**
++   * Opens the release page in a new tab; the dialog comes back when that
++   * tab is closed, so the choice is still made after reading it.
++   */
++  openRelease(win, args) {
++    let tab = win.gBrowser.addTrustedTab(args.releaseUrl, {
++      inBackground: false,
++    });
++    tab.addEventListener(
++      "TabClose",
++      () => {
++        win.setTimeout(() => {
++          if (win.closed) {
++            return;
++          }
++          this.showDialog(
++            { mode: args.mode, version: args.version, error: args.error },
++            win
++          ).catch(console.error);
++        }, 0);
 +      },
-+      buttons
++      { once: true }
 +    );
 +  },
 +
@@ -145,7 +368,7 @@ index 0000000000..b94d485e89
 +      return;
 +    }
 +    this._updating = true;
-+    let profile = Services.dirsvc.get("ProfD", Ci.nsIFile).path;
++    let profile = PathUtils.profileDir;
 +    await lazy.Subprocess.call({
 +      command: this.updater.path,
 +      arguments: [
@@ -161,7 +384,356 @@ index 0000000000..b94d485e89
 +    Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit);
 +  },
 +};
+diff --git a/browser/components/nebbia/content/update.css b/browser/components/nebbia/content/update.css
+new file mode 100644
+index 0000000000..04a658e165
+--- /dev/null
++++ b/browser/components/nebbia/content/update.css
+@@ -0,0 +1,180 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++/* The update dialog: the setup's fog and card, at dialog size. The accent
++ * follows nebbia.ui.accent, as in the browser window (patch 0201). */
++
++:root {
++  --accent: light-dark(#4e6fa3, #9db8e8);
++  --bg: light-dark(#f6f7fa, #1c1e24);
++  --text: light-dark(#1d2129, #e8eaf0);
++  --muted: light-dark(#5b6270, #a3a9b6);
++  --line: light-dark(rgba(29, 33, 41, 0.12), rgba(232, 234, 240, 0.14));
++  --button: light-dark(rgba(29, 33, 41, 0.06), rgba(232, 234, 240, 0.08));
++  --on-accent: light-dark(#fff, #11131a);
++  color-scheme: light dark;
++}
++
++@media -moz-pref("nebbia.ui.accent", "lagoon") { :root { --accent: light-dark(#1f8a96, #6fd0da); } }
++@media -moz-pref("nebbia.ui.accent", "pine") { :root { --accent: light-dark(#2f8a57, #7fd3a0); } }
++@media -moz-pref("nebbia.ui.accent", "dusk") { :root { --accent: light-dark(#6a4fc4, #b9a5ff); } }
++@media -moz-pref("nebbia.ui.accent", "rose") { :root { --accent: light-dark(#c2457a, #f49ac0); } }
++@media -moz-pref("nebbia.ui.accent", "ember") { :root { --accent: light-dark(#c4561f, #ffab7a); } }
++@media -moz-pref("nebbia.ui.accent", "sand") { :root { --accent: light-dark(#9a7423, #e6c27a); } }
++@media -moz-pref("nebbia.ui.accent", "graphite") { :root { --accent: light-dark(#4a5260, #b5bcc8); } }
++
++html,
++body {
++  margin: 0;
++  background: var(--bg);
++  color: var(--text);
++  font: message-box;
++  font-size: 14px;
++}
++
++body {
++  position: relative;
++  width: 520px;
++  overflow: hidden;
++}
++
++.fog {
++  position: absolute;
++  inset: 0;
++  background:
++    radial-gradient(60% 70% at 15% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent),
++    radial-gradient(50% 60% at 100% 10%, color-mix(in srgb, var(--accent) 12%, transparent), transparent);
++  pointer-events: none;
++}
++
++main {
++  position: relative;
++  display: flex;
++  flex-direction: column;
++  align-items: flex-start;
++  gap: 8px;
++  padding: 28px 28px 22px;
++}
++
++.logo {
++  width: 48px;
++  height: 48px;
++  margin-bottom: 4px;
++}
++
++h1 {
++  margin: 0;
++  font-size: 1.45em;
++  font-weight: 600;
++}
++
++p {
++  margin: 0;
++  line-height: 1.45;
++
++  &:empty {
++    display: none;
++  }
++}
++
++#detail {
++  color: var(--muted);
++}
++
++#error {
++  margin: 0;
++  max-height: 8em;
++  width: 100%;
++  box-sizing: border-box;
++  overflow: auto;
++  padding: 8px 10px;
++  border-radius: 8px;
++  background: var(--button);
++  font: 12px monospace;
++  white-space: pre-wrap;
++}
++
++button {
++  font: inherit;
++  color: inherit;
++  cursor: pointer;
++}
++
++button.link {
++  padding: 0;
++  border: none;
++  background: none;
++  color: var(--accent);
++  text-decoration: underline;
++  text-underline-offset: 2px;
++
++  &::after {
++    content: " ↗";
++  }
++}
++
++.buttons {
++  display: flex;
++  align-items: center;
++  gap: 8px;
++  width: 100%;
++  margin-top: 14px;
++  padding-top: 16px;
++  border-top: 1px solid var(--line);
++
++  .spacer {
++    flex: 1;
++  }
++
++  button {
++    min-height: 34px;
++    padding: 0 14px;
++    white-space: nowrap;
++    border: 1px solid var(--line);
++    border-radius: 9px;
++    background: var(--button);
++    transition: background-color 120ms;
++
++    &:hover {
++      background: color-mix(in srgb, var(--button), var(--text) 8%);
++    }
++
++    &.primary {
++      border-color: transparent;
++      background: var(--accent);
++      color: var(--on-accent);
++      font-weight: 600;
++
++      &:hover {
++        background: color-mix(in srgb, var(--accent), var(--text) 12%);
++      }
++    }
++  }
++}
++
++button:focus-visible {
++  outline: 2px solid var(--accent);
++  outline-offset: 2px;
++}
++
++[hidden] {
++  display: none !important;
++}
++
++@media (prefers-contrast) or (forced-colors) {
++  .fog {
++    display: none;
++  }
++
++  html,
++  body {
++    background: Canvas;
++    color: CanvasText;
++  }
++
++  .buttons button.primary {
++    background: ButtonText;
++    color: ButtonFace;
++  }
++}
+diff --git a/browser/components/nebbia/content/update.html b/browser/components/nebbia/content/update.html
+new file mode 100644
+index 0000000000..98516e4f02
+--- /dev/null
++++ b/browser/components/nebbia/content/update.html
+@@ -0,0 +1,42 @@
++<!doctype html>
++<!-- This Source Code Form is subject to the terms of the Mozilla Public
++   - License, v. 2.0. If a copy of the MPL was not distributed with this
++   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
++<!-- The update dialog, opened by NebbiaUpdates.sys.mjs with gDialogBox. -->
++<html>
++  <head>
++    <meta charset="utf-8" />
++    <meta name="color-scheme" content="light dark" />
++    <meta
++      http-equiv="Content-Security-Policy"
++      content="default-src 'none'; script-src chrome:; style-src chrome:; img-src chrome:; object-src 'none'"
++    />
++    <title data-l10n-id="nebbia-update-dialog-title"></title>
++    <link rel="localization" href="branding/brand.ftl" />
++    <link rel="localization" href="browser/nebbia-updates.ftl" />
++    <link rel="stylesheet" href="chrome://browser/content/nebbia/update.css" />
++    <script type="module" src="chrome://browser/content/nebbia/update.mjs"></script>
++  </head>
++  <body>
++    <div class="fog" aria-hidden="true"></div>
++    <main>
++      <img class="logo" src="chrome://branding/content/about-logo.svg" alt="" />
++      <h1 id="title"></h1>
++      <p id="message"></p>
++      <pre id="error" hidden=""></pre>
++      <p id="detail"></p>
++      <button id="release" class="link" type="button" hidden=""
++              data-l10n-id="nebbia-update-release-link"></button>
++      <div class="buttons">
++        <button id="skip" type="button" hidden=""
++                data-l10n-id="nebbia-update-skip"></button>
++        <span class="spacer"></span>
++        <button id="later" type="button" hidden=""
++                data-l10n-id="nebbia-update-later"></button>
++        <button id="close" type="button" hidden=""
++                data-l10n-id="nebbia-update-close"></button>
++        <button id="install" class="primary" type="button" hidden=""></button>
++      </div>
++    </main>
++  </body>
++</html>
+diff --git a/browser/components/nebbia/content/update.mjs b/browser/components/nebbia/content/update.mjs
+new file mode 100644
+index 0000000000..e283b45ba0
+--- /dev/null
++++ b/browser/components/nebbia/content/update.mjs
+@@ -0,0 +1,97 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++// The update dialog. NebbiaUpdates.sys.mjs passes { mode, version,
++// installed, method, error, releaseUrl } and reads back `choice`: install,
++// later, skip, release, or null when the dialog was closed.
++
++const args = window.arguments?.[0] ?? {};
++const $ = id => document.getElementById(id);
++
++function l10n(node, id, values) {
++  document.l10n.setAttributes(node, id, values);
++}
++
++function choose(choice) {
++  args.choice = choice;
++  window.close();
++}
++
++function show(...ids) {
++  for (let id of ids) {
++    $(id).hidden = false;
++  }
++}
++
++function render() {
++  let { mode, version, installed, method } = args;
++  let canInstall = method == "self" || method == "pacman";
++  switch (mode) {
++    case "available":
++      l10n($("title"), "nebbia-update-title-available");
++      l10n(
++        $("message"),
++        installed
++          ? "nebbia-update-message-available"
++          : "nebbia-update-message-available-new",
++        { version, installed }
++      );
++      l10n($("detail"), `nebbia-update-detail-${method}`);
++      show("release", "skip", "later");
++      if (canInstall) {
++        l10n($("install"), "nebbia-update-install");
++        show("install");
++      }
++      break;
++    case "failed":
++      l10n($("title"), "nebbia-update-title-failed");
++      l10n(
++        $("message"),
++        version ? "nebbia-update-message-failed" : "nebbia-update-message-failed-unknown",
++        { version }
++      );
++      l10n($("detail"), "nebbia-update-detail-log");
++      if (args.error) {
++        $("error").textContent = args.error;
++        show("error");
++      }
++      if (version) {
++        show("release");
++      }
++      show("close");
++      if (version && canInstall) {
++        l10n($("install"), "nebbia-update-retry");
++        show("install");
++      }
++      break;
++    case "uptodate":
++      l10n($("title"), "nebbia-update-title-uptodate");
++      l10n($("message"), "nebbia-update-message-uptodate", { installed });
++      show("close");
++      break;
++    case "error":
++      l10n($("title"), "nebbia-update-title-error");
++      l10n($("message"), "nebbia-update-message-error");
++      $("error").textContent = args.error ?? "";
++      show("error", "close");
++      break;
++    default:
++      l10n($("title"), "nebbia-update-title-unsupported");
++      l10n($("message"), "nebbia-update-message-unsupported");
++      show("close");
++  }
++  // SubDialog asks the page where the first focus goes: the main action,
++  // not the first button in the document.
++  let primary = [$("install"), $("close"), $("later")].find(b => !b.hidden);
++  document.subDialogSetDefaultFocus = (_initial, { focusVisible } = {}) =>
++    primary?.focus({ focusVisible });
++}
++
++$("install").addEventListener("click", () => choose("install"));
++$("later").addEventListener("click", () => choose("later"));
++$("skip").addEventListener("click", () => choose("skip"));
++$("release").addEventListener("click", () => choose("release"));
++$("close").addEventListener("click", () => choose(null));
++
++render();
+diff --git a/browser/components/nebbia/jar.mn b/browser/components/nebbia/jar.mn
+index 031edb61b3..60a533ec94 100644
+--- a/browser/components/nebbia/jar.mn
++++ b/browser/components/nebbia/jar.mn
+@@ -6,3 +6,6 @@ browser.jar:
+     content/browser/nebbia/setup.html  (content/setup.html)
+     content/browser/nebbia/setup.css   (content/setup.css)
+     content/browser/nebbia/setup.mjs   (content/setup.mjs)
++    content/browser/nebbia/update.html  (content/update.html)
++    content/browser/nebbia/update.css   (content/update.css)
++    content/browser/nebbia/update.mjs   (content/update.mjs)
 diff --git a/browser/components/nebbia/moz.build b/browser/components/nebbia/moz.build
+index 9edff62042..27e5f2d84d 100644
 --- a/browser/components/nebbia/moz.build
 +++ b/browser/components/nebbia/moz.build
 @@ -7,6 +7,7 @@
@@ -174,20 +746,58 @@ diff --git a/browser/components/nebbia/moz.build b/browser/components/nebbia/moz
  XPCOM_MANIFESTS += [
 diff --git a/browser/locales/en-US/browser/nebbia-updates.ftl b/browser/locales/en-US/browser/nebbia-updates.ftl
 new file mode 100644
-index 0000000000..22d3251d08
+index 0000000000..3a216c1e5f
 --- /dev/null
 +++ b/browser/locales/en-US/browser/nebbia-updates.ftl
-@@ -0,0 +1,13 @@
+@@ -0,0 +1,51 @@
 +# This Source Code Form is subject to the terms of the Mozilla Public
 +# License, v. 2.0. If a copy of the MPL was not distributed with this
 +# file, You can obtain one at http://mozilla.org/MPL/2.0/.
 +
++## The update dialog (browser/components/nebbia/content/update.html)
++
++nebbia-update-dialog-title = { -brand-short-name } update
++
++nebbia-update-title-available = An update is available
 +# Variables:
-+#   $version (String) - The new version, e.g. 161.0.1-2
-+nebbia-update-available = { -brand-short-name } { $version } is available. It will be verified, installed and started after { -brand-short-name } closes.
++#   $version (String) - The new version, e.g. 162.0-5
++#   $installed (String) - The installed version, e.g. 162.0-4
++nebbia-update-message-available = { -brand-short-name } { $version } is ready. You have { $installed }.
 +# Variables:
-+#   $version (String) - The new version, e.g. 161.0.1-2
-+nebbia-update-available-manual = { -brand-short-name } { $version } is available. Update it with the tool you installed it with, such as your package manager.
-+nebbia-update-restart =
-+    .label = Update and restart
++#   $version (String) - The new version, e.g. 162.0-5
++nebbia-update-message-available-new = { -brand-short-name } { $version } is ready.
++nebbia-update-detail-self = Install downloads it, checks its signature, closes { -brand-short-name } and starts it again on the new version.
++nebbia-update-detail-pacman = Install downloads it and checks its signature. Then { -brand-short-name } closes, your system asks for your password to install it with pacman, and { -brand-short-name } starts again.
++nebbia-update-detail-manual = Update it with the tool you installed it with, such as your package manager.
++nebbia-update-release-link = See what’s new on GitHub
++nebbia-update-install = Install
++nebbia-update-later = Remind me later
++nebbia-update-skip = Skip this version
++nebbia-update-close = Close
++nebbia-update-retry = Try again
++
++nebbia-update-title-failed = The update was not installed
++# Variables:
++#   $version (String) - The version that failed to install, e.g. 162.0-5
++nebbia-update-message-failed = { -brand-short-name } { $version } could not be installed:
++nebbia-update-message-failed-unknown = The update could not be installed:
++nebbia-update-detail-log = Details are in nebbia-updater.log, in your profile folder.
++
++nebbia-update-title-uptodate = { -brand-short-name } is up to date
++# Variables:
++#   $installed (String) - The installed version, e.g. 162.0-5
++nebbia-update-message-uptodate = You have the latest version, { $installed }.
++
++nebbia-update-title-error = Could not check for updates
++nebbia-update-message-error = { -brand-short-name } could not get the latest release from GitHub. Try again later.
++
++nebbia-update-title-unsupported = Updates are not available here
++nebbia-update-message-unsupported = This copy of { -brand-short-name } does not update itself: update it the way you installed it.
++
++## Help menu
++
++nebbia-menu-check-updates =
++    .label = Check for Updates…
 +    .accesskey = U
++nebbia-appmenu-check-updates =
++    .label = Check for Updates…

@@ -5,9 +5,9 @@ chiede a `aus5.mozilla.org`, che non conosce Nebbia. Lo sostituiscono:
 
 - **`nebbia-updater`** (`crates/updater`, Rust): scarica l'ultima release da
   GitHub, verifica la firma minisign con la chiave compilata dentro, installa;
-- **la notifica nel browser** (`patches/0701-updates-notification.patch`):
-  chiede a `nebbia-updater` se c'è una release nuova e offre
-  "Update and restart";
+- **il popup nel browser** (`patches/0701-updates-notification.patch`):
+  chiede a `nebbia-updater` se c'è una release nuova e offre "Install",
+  "Remind me later" e "Skip this version";
 - **la pipeline di release** (`nb-tool package`,
   `.github/workflows/release.yml`): compila, impacchetta, firma, verifica e
   crea una release in bozza.
@@ -23,7 +23,9 @@ seconda release di Nebbia su Firefox 161.0.1. Il tag è la versione con una
 `v` davanti (`v161.0.1-2`). Il confronto è numerico, parte per parte.
 
 Il pacchetto Linux è `nebbia-<versione>-linux-x86_64.tar.xz`, con accanto la
-firma `nebbia-<versione>-linux-x86_64.tar.xz.minisig`. Dentro c'è una sola
+firma `nebbia-<versione>-linux-x86_64.tar.xz.minisig`. Dalla 162.0-5 anche il
+pacchetto Arch `nebbia-bin-<versione>-x86_64.pkg.tar.zst` ha la sua
+`.minisig`, con lo stesso formato di trusted comment. Dentro c'è una sola
 cartella `nebbia/`: quella di `mach package`, più
 
 - `nebbia-release`: la versione, una riga;
@@ -87,7 +89,7 @@ in cui si trova (`--install-dir` per un'altra).
 ```sh
 nebbia-updater check     # c'è una release nuova? stampa la versione, codice 10
 nebbia-updater update    # scarica, verifica, installa (Nebbia deve essere chiuso)
-nebbia-updater verify nebbia-161.0.1-2-linux-x86_64.tar.xz   # solo la firma
+nebbia-updater verify nebbia-161.0.1-2-linux-x86_64.tar.xz   # solo la firma (anche del pacchetto Arch)
 nebbia-updater install nebbia-161.0.1-2-linux-x86_64.tar.xz  # da file, stessi controlli
 ```
 
@@ -108,6 +110,27 @@ nebbia-updater install nebbia-161.0.1-2-linux-x86_64.tar.xz  # da file, stessi c
    file system (se il secondo fallisce, il primo viene annullato) e cancella
    la vecchia.
 
+**Installazione dal pacchetto Arch.** Il PKGBUILD mette in `/opt/nebbia` il
+file `nebbia-package` con scritto `arch`: la cartella è di root e il
+database di pacman la conosce, quindi l'updater non la sostituisce. Al
+passo 3 scarica `nebbia-bin-<versione>-x86_64.pkg.tar.zst` e la sua firma
+(una release senza il pacchetto Arch firmato viene rifiutata), al passo 4 lo
+verifica allo stesso modo e lo salva in `~/.cache/nebbia-updater/` (cartella
+`0700`, file `0600`); al posto del passo 6 esegue
+`pkexec pacman -U --noconfirm <file>`. polkit chiede la password nella sua
+finestra: serve un **agente di autenticazione** nella sessione (KDE, GNOME
+e gli altri desktop completi ne avviano uno; su Hyprland e altri window
+manager va avviato, per esempio `hyprpolkitagent`, vedi
+[packaging.md](packaging.md)). Senza agente, o se la richiesta viene
+annullata, pacman non parte e non cambia nulla. L'output di pacman finisce
+nel log, poi l'updater controlla che `nebbia-release` dica la versione nuova
+e cancella il file scaricato. Solo pacman gira da root.
+
+Fra la verifica e pacman il file sta in una cartella che solo l'utente può
+leggere e scrivere: un programma che gira già come l'utente potrebbe
+sostituirlo, ma potrebbe anche mostrare una finestra della password finta,
+quindi non è un confine che l'updater può difendere.
+
 Con `--wait-pid <pid> --restart-profile <profilo>` (usati dal browser) i
 passi 1–4 avvengono mentre Nebbia si chiude; poi l'updater aspetta fino a 10
 minuti che quel processo e tutti i processi della cartella siano spariti,
@@ -115,32 +138,54 @@ installa, e riavvia Nebbia con quel profilo **in ogni caso**, anche se il
 download o l'installazione sono falliti: un aggiornamento non lascia mai
 l'utente senza browser. Se Nebbia non si chiude in tempo (chiusura
 annullata dall'utente) non installa nulla e non riavvia. Con `--log` i
-messaggi vanno anche in un file.
+messaggi vanno anche in un file. Se l'aggiornamento fallisce, l'updater
+scrive `nebbia-update-failed.json` nel profilo (versione ed errore) prima di
+riavviare: il browser lo mostra all'avvio e lo cancella.
 
-## La notifica nel browser
+## Il popup nel browser
 
 `browser/components/nebbia/NebbiaUpdates.sys.mjs`, avviato una volta per
 sessione da `browser-idle-startup` e poi ogni 12 ore, esegue
 `nebbia-updater check` con `Subprocess.sys.mjs` se il file esiste accanto al
-binario. Nelle build di sviluppo e nei pacchetti delle distribuzioni (che si
-aggiornano con il loro gestore) non c'è, e non succede nulla.
+binario. Nelle build di sviluppo e nei pacchetti di altre distribuzioni
+(che si aggiornano con il loro gestore) non c'è, e non succede nulla.
 
-Se c'è una release nuova compare una barra in cima alla finestra:
+Se c'è una release nuova si apre un dialogo al centro della finestra
+(`gDialogBox`, la pagina `chrome://browser/content/nebbia/update.html`):
+"An update is available", la versione nuova e quella installata, il link
+"See what's new on GitHub" e tre pulsanti.
 
-- **cartella scrivibile dall'utente, e anche la cartella che la contiene**
-  (installazione nella home; l'updater sostituisce la cartella intera
-  rinominandola): "Update and
-  restart" avvia `nebbia-updater update --wait-pid <pid di Nebbia>
+- **Install** avvia `nebbia-updater update --wait-pid <pid di Nebbia>
   --restart-profile <profilo> --log <profilo>/nebbia-updater.log` e chiude
-  Nebbia;
-- **altrimenti** (installazione di sistema, per esempio il pacchetto Arch in
-  `/opt/nebbia`): solo il testo, che dice di aggiornare con lo strumento usato
-  per installare, come il gestore di pacchetti. Non suggerisce di eseguire
-  `nebbia-updater` da root: sostituirebbe file che appartengono a pacman.
+  Nebbia. C'è solo se l'installazione si può aggiornare da qui:
+  - una cartella scrivibile dall'utente, e anche quella che la contiene
+    (il tarball nella home: l'updater sostituisce la cartella intera
+    rinominandola);
+  - oppure il pacchetto Arch (`nebbia-package` dice `arch`), con
+    `/usr/bin/pkexec` e `/usr/bin/pacman` presenti.
+
+  Altrimenti il testo dice di aggiornare con lo strumento usato per
+  installare. Non suggerisce mai di eseguire `nebbia-updater` da root.
+- **Remind me later**: niente popup per 24 ore
+  (`nebbia.updates.remindAt`, secondi Unix). Il controllo successivo dopo
+  quel momento lo mostra di nuovo.
+- **Skip this version**: quella versione non viene più proposta
+  (`nebbia.updates.skippedVersion`); una più nuova sì.
+- Il link apre la pagina della release in una nuova scheda e chiude il
+  popup senza scegliere: il popup torna quando quella scheda si chiude.
+
+**Help > Check for Updates…** (anche nel menu dell'app, sotto Help) fa lo
+stesso controllo a richiesta e ignora "later" e "skip": dice anche se
+Nebbia è aggiornato, se il controllo è fallito (l'ultima riga dell'errore
+dell'updater) o se questa copia non si aggiorna da sola.
+
+Dopo un aggiornamento fallito, al riavvio lo stesso dialogo dice cosa è
+successo (password annullata, agente polkit mancante, errore di rete o di
+firma) e offre "Try again".
 
 Il browser non fa traffico di rete per gli aggiornamenti: lo fa l'updater,
 fuori da Gecko. Si spegne con `nebbia.updates.enabled = false` in
-`about:config`.
+`about:config` (resta solo il controllo a richiesta dal menu).
 
 ### Rete e privacy
 
@@ -209,13 +254,15 @@ password della chiave non va scritta a ogni release:
 2. `gh workflow run sign.yml -f tag=<tag>`. Il workflow:
    - accetta solo una release in bozza senza `.minisig`;
    - compila `nebbia-updater` dal commit del tag (`--locked`);
-   - scarica il tarball dalla bozza, controlla `SHA256SUMS` e che
-     `nebbia-release` dentro il tarball sia la versione del tag;
+   - scarica tarball e pacchetto Arch dalla bozza, controlla `SHA256SUMS`,
+     che `nebbia-release` in entrambi sia la versione del tag e che il
+     pacchetto Arch abbia `nebbia-package`;
    - firma con minisign dai secrets `MINISIGN_SECRET_KEY` e
      `MINISIGN_PASSWORD`, con il trusted comment
      `nebbia <versione> <file>` (la chiave sta su disco solo per quel passo,
      con `umask 077`);
-   - verifica con `nebbia-updater verify` e carica la firma nella bozza;
+   - firma entrambi, verifica con `nebbia-updater verify` e carica le due
+     `.minisig` nella bozza;
 3. si controlla la bozza e la si pubblica a mano.
 
 I secrets si impostano una volta, dalla macchina che ha la chiave (il

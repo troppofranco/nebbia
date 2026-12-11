@@ -12,14 +12,23 @@
 //! written before the signature has been verified. `install` does the same
 //! with a package downloaded by hand.
 //!
+//! An installation from the Arch package (it has a `nebbia-package` file
+//! saying `arch`) is owned by root and pacman: there the updater downloads
+//! and verifies the Arch package instead, and installs it with
+//! `pkexec pacman -U` (pacman.rs).
+//!
 //! Nebbia runs `check` at startup and, if the user asks, `update
 //! --wait-pid <its pid> --restart-profile <profile>` before quitting: the
 //! updater downloads and verifies while Nebbia closes, waits for it to be
-//! gone, installs, then starts it again. See docs/updates.md.
+//! gone, installs, then starts it again. If that update fails, it leaves
+//! `nebbia-update-failed.json` in the profile for Nebbia to show. See
+//! docs/updates.md.
 
 mod github;
 mod install;
 mod log;
+#[cfg(target_os = "linux")]
+mod pacman;
 mod verify;
 mod version;
 
@@ -32,6 +41,7 @@ use std::time::Duration;
 use anyhow::{Context, Result, ensure};
 use clap::{Parser, Subcommand};
 
+use crate::install::Kind;
 use crate::log::say;
 use crate::version::Version;
 
@@ -39,6 +49,8 @@ use crate::version::Version;
 const EXIT_UPDATE_AVAILABLE: u8 = 10;
 /// How long `update --wait-pid` waits for Nebbia to close.
 const WAIT_FOR_EXIT: Duration = Duration::from_secs(600);
+/// Written in the profile when an update started by Nebbia fails.
+const FAILURE_FILE: &str = "nebbia-update-failed.json";
 
 #[derive(Parser)]
 #[command(version, about)]
@@ -84,7 +96,8 @@ struct UpdateOpts {
 #[derive(clap::Args)]
 struct LocalPackage {
     /// The package, under its release file name
-    /// (nebbia-<version>-linux-x86_64.tar.xz).
+    /// (nebbia-<version>-linux-x86_64.tar.xz; `verify` also takes
+    /// nebbia-bin-<version>-x86_64.pkg.tar.zst).
     package: PathBuf,
     /// Its signature (default: the package path with .minisig appended).
     #[arg(long)]
@@ -138,6 +151,19 @@ fn install_verified(install: &Path, version: &Version, package: &[u8]) -> Result
         cfg!(target_os = "linux"),
         "installing updates is only supported on Linux for now (docs/platforms.md)"
     );
+    ensure!(
+        install::kind(install)? == Kind::Tarball,
+        "{} comes from the Arch package: update it with pacman -U",
+        install.display()
+    );
+    ready_to_install(install, version)?;
+    install::replace(install, package, version)?;
+    say!("Nebbia {version} installed in {}.", install.display());
+    Ok(())
+}
+
+/// `version` is newer than the installation, and Nebbia is not running.
+fn ready_to_install(install: &Path, version: &Version) -> Result<()> {
     let installed = install::installed_version(install)?;
     ensure!(
         *version > installed,
@@ -151,9 +177,52 @@ fn install_verified(install: &Path, version: &Version, package: &[u8]) -> Result
             "Nebbia is running (process {running:?}): close it and run the update again"
         );
     }
-    install::replace(install, package, version)?;
-    say!("Nebbia {version} installed in {}.", install.display());
     Ok(())
+}
+
+/// A newer release, downloaded and verified, ready to install.
+enum Downloaded {
+    Tarball(Version, Vec<u8>),
+    /// The Arch package, saved in a private directory.
+    Arch(Version, PathBuf),
+}
+
+impl Downloaded {
+    fn version(&self) -> &Version {
+        match self {
+            Self::Tarball(v, _) | Self::Arch(v, _) => v,
+        }
+    }
+
+    fn install(self, install: &Path) -> Result<()> {
+        match self {
+            Self::Tarball(version, package) => install_verified(install, &version, &package),
+            Self::Arch(version, path) => {
+                let result = install_arch(install, &version, &path);
+                let _ = fs::remove_file(&path);
+                result
+            }
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn install_arch(install: &Path, version: &Version, package: &Path) -> Result<()> {
+    ready_to_install(install, version)?;
+    pacman::install(package)?;
+    let now = install::installed_version(install)?;
+    ensure!(
+        now == *version,
+        "pacman finished, but {} says {now}, not {version}",
+        install.display()
+    );
+    say!("Nebbia {version} installed with pacman.");
+    Ok(())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn install_arch(_install: &Path, _version: &Version, _package: &Path) -> Result<()> {
+    anyhow::bail!("Arch packages exist only on Linux")
 }
 
 /// The latest release, if it is newer than `installed`.
@@ -177,34 +246,67 @@ fn newer_release(
     Ok(Some(release))
 }
 
-/// Downloads and verifies the newer release, if there is one.
-fn download(install: &Path, repo: &str) -> Result<Option<(Version, Vec<u8>)>> {
+/// Downloads and verifies the newer release, if there is one: the package
+/// that fits the installation's kind.
+fn download(install: &Path, repo: &str) -> Result<Option<Downloaded>> {
     let installed = install::installed_version(install)?;
+    let kind = install::kind(install)?;
     // Fail early, before any download, if this build has no key.
     verify::release_key()?;
     let client = github::Client::new();
     let Some(release) = newer_release(&client, repo, &installed)? else {
         return Ok(None);
     };
-    let signature = client.signature(&release)?;
-    let package = client.package(&release)?;
-    check_signature(
-        &release.version,
-        &release.package_name,
-        &package,
-        &signature,
-    )?;
-    Ok(Some((release.version, package)))
+    let asset = match kind {
+        Kind::Tarball => &release.tarball,
+        Kind::Arch => release.arch.as_ref().with_context(|| {
+            format!(
+                "release {} has no signed Arch package: install it by hand",
+                release.version
+            )
+        })?,
+    };
+    let signature = client.signature(asset)?;
+    let package = client.package(asset)?;
+    check_signature(&release.version, &asset.name, &package, &signature)?;
+    Ok(Some(match kind {
+        Kind::Tarball => Downloaded::Tarball(release.version, package),
+        #[cfg(target_os = "linux")]
+        Kind::Arch => Downloaded::Arch(release.version, pacman::save(&package, &asset.name)?),
+        #[cfg(not(target_os = "linux"))]
+        Kind::Arch => anyhow::bail!("Arch packages exist only on Linux"),
+    }))
+}
+
+/// Leaves (or, on success, clears) the failure report Nebbia shows at its
+/// next start. Best effort: the log has the details anyway.
+fn report(profile: &Path, version: Option<&Version>, result: &Result<()>) {
+    let path = profile.join(FAILURE_FILE);
+    let Err(e) = result else {
+        let _ = fs::remove_file(&path);
+        return;
+    };
+    let report = serde_json::json!({
+        "version": version.map(ToString::to_string),
+        "error": format!("{e:#}"),
+    });
+    if let Err(e) = fs::write(&path, report.to_string()) {
+        say!("Could not write {}: {e}", path.display());
+    }
 }
 
 fn update(install: &Path, repo: &str, opts: UpdateOpts) -> Result<()> {
     let downloaded = download(install, repo);
     let Some(pid) = opts.wait_pid else {
-        if let Some((version, package)) = downloaded? {
-            install_verified(install, &version, &package)?;
+        if let Some(found) = downloaded? {
+            found.install(install)?;
         }
         return Ok(());
     };
+    let version = downloaded
+        .as_ref()
+        .ok()
+        .and_then(|d| d.as_ref().map(|d| d.version().clone()));
     // Nebbia is quitting. Whatever happened so far, wait for it and start
     // it again if asked, so a failed update never leaves the user without
     // a browser.
@@ -212,7 +314,7 @@ fn update(install: &Path, repo: &str, opts: UpdateOpts) -> Result<()> {
     // but it is still started again below.
     let result = install::wait_until_closed(install, pid, WAIT_FOR_EXIT).and_then(|()| {
         downloaded.and_then(|found| match found {
-            Some((version, package)) => install_verified(install, &version, &package),
+            Some(found) => found.install(install),
             None => Ok(()),
         })
     });
@@ -220,6 +322,7 @@ fn update(install: &Path, repo: &str, opts: UpdateOpts) -> Result<()> {
         say!("Update failed: {e:#}");
     }
     if let Some(profile) = opts.restart_profile {
+        report(&profile, version.as_ref(), &result);
         install::start(install, &profile)?;
         say!("Nebbia started again.");
     }

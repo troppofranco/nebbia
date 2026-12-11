@@ -1,6 +1,7 @@
 # Sign a release built on the maintainer's machine (docs/updates.md): the
-# draft release must already hold nebbia-<version>-linux-x86_64.tar.xz and
-# SHA256SUMS. Started by hand:
+# draft release must already hold nebbia-<version>-linux-x86_64.tar.xz,
+# nebbia-bin-<version>-x86_64.pkg.tar.zst (the Arch package, which
+# nebbia-updater installs with pacman) and SHA256SUMS. Started by hand:
 #   gh workflow run sign.yml -f tag=v162.0-4
 # The signature is added to the draft; publishing stays a manual step.
 #
@@ -50,14 +51,16 @@ jobs:
         run: rustup show active-toolchain || rustup toolchain install
       - name: nebbia-updater
         run: cargo build --release --locked -p nebbia-updater
-      - name: Download and check the package
+      - name: Download and check the packages
         run: |
-          V="${TAG#v}" && P="nebbia-$V-linux-x86_64.tar.xz"
+          V="${TAG#v}" && P="nebbia-$V-linux-x86_64.tar.xz" && A="nebbia-bin-$V-x86_64.pkg.tar.zst"
           mkdir dist && cd dist
-          gh release download "$TAG" -p "$P" -p SHA256SUMS
+          gh release download "$TAG" -p "$P" -p "$A" -p SHA256SUMS
           sha256sum -c --ignore-missing --strict SHA256SUMS
-          grep -q "  $P\$" SHA256SUMS || { echo "SHA256SUMS does not list $P"; exit 1; }
+          for f in "$P" "$A"; do grep -q "  $f\$" SHA256SUMS || { echo "SHA256SUMS does not list $f"; exit 1; }; done
           [ "$(tar -xJOf "$P" nebbia/nebbia-release)" = "$V" ] || { echo "nebbia-release in $P is not $V"; exit 1; }
+          [ "$(tar --zstd -xOf "$A" opt/nebbia/nebbia-release)" = "$V" ] || { echo "nebbia-release in $A is not $V"; exit 1; }
+          [ "$(tar --zstd -xOf "$A" opt/nebbia/nebbia-package)" = arch ] || { echo "$A has no nebbia-package file"; exit 1; }
       - name: Sign
         env:
           MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
@@ -65,9 +68,13 @@ jobs:
         run: |
           trap 'rm -f "$RUNNER_TEMP/nebbia.key"' EXIT
           umask 077 && printf '%s\n' "$MINISIGN_SECRET_KEY" > "$RUNNER_TEMP/nebbia.key"
-          V="${TAG#v}" && P="nebbia-$V-linux-x86_64.tar.xz"
-          printf '%s\n' "$MINISIGN_PASSWORD" | minisign -S -s "$RUNNER_TEMP/nebbia.key" -m "dist/$P" -t "nebbia $V $P"
+          V="${TAG#v}"
+          for f in "nebbia-$V-linux-x86_64.tar.xz" "nebbia-bin-$V-x86_64.pkg.tar.zst"; do
+            printf '%s\n' "$MINISIGN_PASSWORD" | minisign -S -s "$RUNNER_TEMP/nebbia.key" -m "dist/$f" -t "nebbia $V $f"
+          done
       - name: Verify with nebbia-updater
-        run: ./target/release/nebbia-updater verify "dist/nebbia-${TAG#v}-linux-x86_64.tar.xz"
-      - name: Upload the signature
-        run: gh release upload "$TAG" "dist/nebbia-${TAG#v}-linux-x86_64.tar.xz.minisig"
+        run: |
+          ./target/release/nebbia-updater verify "dist/nebbia-${TAG#v}-linux-x86_64.tar.xz"
+          ./target/release/nebbia-updater verify "dist/nebbia-bin-${TAG#v}-x86_64.pkg.tar.zst"
+      - name: Upload the signatures
+        run: gh release upload "$TAG" "dist/nebbia-${TAG#v}-linux-x86_64.tar.xz.minisig" "dist/nebbia-bin-${TAG#v}-x86_64.pkg.tar.zst.minisig"

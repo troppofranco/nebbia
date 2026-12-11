@@ -20,10 +20,24 @@ nome del file funziona solo dalla cartella in cui il file si trova.
 - installa in `/opt/nebbia`, con `/usr/bin/nebbia`, la voce di menu
   (`nebbia.desktop`, con "New Window" e "New Private Window") e le icone in
   `hicolor`;
-- la cartella è di root: gli aggiornamenti passano da pacman (scaricando il
-  pacchetto nuovo dalla release). La notifica nel browser dice solo che è
-  uscita una release, senza il pulsante "Update and restart"
-  ([updates.md](updates.md));
+- la cartella è di root: gli aggiornamenti passano da pacman. Dalla
+  162.0-5 "Install" nel popup di aggiornamento scarica il pacchetto nuovo
+  dalla release, ne verifica la firma minisign e lo installa con
+  `pkexec pacman -U`: il sistema chiede la password, poi Nebbia riparte
+  ([updates.md](updates.md)). Il PKGBUILD mette `/opt/nebbia/nebbia-package`
+  (`arch`) perché l'updater sappia che deve passare da pacman;
+- per la finestra della password serve un agente polkit nella sessione.
+  KDE, GNOME, Xfce e Cinnamon lo avviano da soli; su Hyprland (e altri
+  window manager) va installato e avviato una volta:
+
+  ```sh
+  sudo pacman -S hyprpolkitagent
+  systemctl --user enable --now hyprpolkitagent.service
+  ```
+
+  Senza agente "Install" non installa nulla e il popup lo spiega al
+  riavvio: si aggiorna allora con il comando `curl … && sudo pacman -U …`
+  della release;
 - i binari di Mozilla non vengono strippati (`!strip`, `!debug`);
 - dipendenze: `gtk3`, `libxt`, `dbus-glib`, `alsa-lib`, `libpulse` (l'audio,
   anche con PipeWire), `hicolor-icon-theme`.

@@ -26,6 +26,29 @@ pub const VERSION_FILE: &str = "nebbia-release";
 const PACKAGE_DIR: &str = "nebbia";
 const BINARY: &str = "nebbia";
 
+/// File the Arch package puts in the installation (packaging/arch). Its
+/// absence means a tarball unpacked by the user.
+pub const KIND_FILE: &str = "nebbia-package";
+
+/// How the installation was made, so how it must be updated.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    /// The release tarball, unpacked by the user: replaced in place.
+    Tarball,
+    /// The Arch package, owned by pacman: updated with `pacman -U`.
+    Arch,
+}
+
+pub fn kind(install: &Path) -> Result<Kind> {
+    let path = install.join(KIND_FILE);
+    match fs::read_to_string(&path) {
+        Ok(text) if text.trim() == "arch" => Ok(Kind::Arch),
+        Ok(text) => bail!("{}: unknown package kind {:?}", path.display(), text.trim()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Kind::Tarball),
+        Err(e) => Err(e).with_context(|| format!("reading {}", path.display())),
+    }
+}
+
 pub fn installed_version(install: &Path) -> Result<Version> {
     let path = install.join(VERSION_FILE);
     fs::read_to_string(&path)
@@ -196,6 +219,18 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn reads_the_package_kind() {
+        let dir = tmp("kind");
+        fs::create_dir_all(&dir).unwrap();
+        assert_eq!(kind(&dir).unwrap(), Kind::Tarball);
+        fs::write(dir.join(KIND_FILE), "arch\n").unwrap();
+        assert_eq!(kind(&dir).unwrap(), Kind::Arch);
+        fs::write(dir.join(KIND_FILE), "deb\n").unwrap();
+        assert!(kind(&dir).is_err());
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
