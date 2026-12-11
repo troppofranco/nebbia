@@ -1,0 +1,1697 @@
+Nebbia: about:setup, the first-run setup.
+
+A new profile opens about:setup (startup.homepage_welcome_url in
+prefs/nebbia.js): a full-page setup in Nebbia's own design, eight steps
+in the order the project asks for: import from another browser,
+appearance (light/dark/system, accent colour, floating page), tabs
+(vertical or horizontal, slim sidebar, hidden toolbar), fingerprinting
+level, search engine, common settings, recommended extensions, password
+manager. See docs/onboarding.md.
+
+It replaces Firefox's about:welcome screens, which earlier versions
+reused: their layout could not be made to look right, picking a colour
+downloaded a theme from addons.mozilla.org without saying so, and their
+actions went through SpecialMessageActions, whose pref allowlist had to
+be widened for every caller.
+
+about:setup is a chrome page in the parent process, like
+about:preferences, registered from JS (AboutSetup.sys.mjs, as devtools
+registers about:debugging). It sets prefs, the search engine (built-in
+engines only) and add-ons directly. It loads nothing from the network:
+its CSP allows chrome: only, and extensions show a letter instead of
+their icon from addons.mozilla.org. An add-on is downloaded only when
+the user clicks Add, and goes through Firefox's permission prompt and
+signature check. Web content cannot open it (no
+URI_SAFE_FOR_UNTRUSTED_CONTENT).
+
+Chrome JS, HTML, CSS and Fluent only.
+
+diff --git a/browser/components/nebbia/moz.build b/browser/components/nebbia/moz.build
+--- a/browser/components/nebbia/moz.build
++++ b/browser/components/nebbia/moz.build
+@@ -5,5 +5,12 @@
+ # file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ 
+ MOZ_SRC_FILES += [
++    "AboutSetup.sys.mjs",
+     "NebbiaMods.sys.mjs",
+ ]
++
++XPCOM_MANIFESTS += [
++    "components.conf",
++]
++
++JAR_MANIFESTS += ["jar.mn"]
+diff --git a/browser/components/nebbia/AboutSetup.sys.mjs b/browser/components/nebbia/AboutSetup.sys.mjs
+new file mode 100644
+index 0000000000..fd8e3d944a
+--- /dev/null
++++ b/browser/components/nebbia/AboutSetup.sys.mjs
+@@ -0,0 +1,37 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++const SETUP_URL = "chrome://browser/content/nebbia/setup.html";
++
++/**
++ * about:setup, Nebbia's first-run setup (docs/onboarding.md). A chrome page
++ * in the parent process, like about:preferences: it changes prefs, themes,
++ * the search engine and add-ons directly, so it needs no messaging layer.
++ * Web content cannot link to it (no URI_SAFE_FOR_UNTRUSTED_CONTENT), and it
++ * loads nothing from the network.
++ */
++export class AboutSetup {
++  QueryInterface = ChromeUtils.generateQI(["nsIAboutModule"]);
++
++  newChannel(uri, loadInfo) {
++    let channel = Services.io.newChannelFromURIWithLoadInfo(
++      Services.io.newURI(SETUP_URL),
++      loadInfo
++    );
++    channel.originalURI = uri;
++    return channel;
++  }
++
++  getURIFlags() {
++    return (
++      Ci.nsIAboutModule.ALLOW_SCRIPT |
++      Ci.nsIAboutModule.IS_SECURE_CHROME_UI |
++      Ci.nsIAboutModule.HIDE_FROM_ABOUTABOUT
++    );
++  }
++
++  getChromeURI() {
++    return Services.io.newURI(SETUP_URL);
++  }
++}
+diff --git a/browser/components/nebbia/components.conf b/browser/components/nebbia/components.conf
+new file mode 100644
+index 0000000000..38f9c6de18
+--- /dev/null
++++ b/browser/components/nebbia/components.conf
+@@ -0,0 +1,12 @@
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this
++# file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++Classes = [
++    {
++        'cid': '{4725a01d-7919-400b-a38c-959a34da974d}',
++        'contract_ids': ['@mozilla.org/network/protocol/about;1?what=setup'],
++        'esModule': 'moz-src:///browser/components/nebbia/AboutSetup.sys.mjs',
++        'constructor': 'AboutSetup',
++    },
++]
+diff --git a/browser/components/nebbia/content/setup.css b/browser/components/nebbia/content/setup.css
+new file mode 100644
+index 0000000000..0d41467900
+--- /dev/null
++++ b/browser/components/nebbia/content/setup.css
+@@ -0,0 +1,667 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++:root {
++  --bg: light-dark(#e8edf3, #0d1016);
++  --fog-1: light-dark(#c9d6ea, #36407a);
++  --fog-2: light-dark(#d7e7ec, #4e6fa3);
++  --fog-3: light-dark(#e3dcef, #2b5560);
++  --card: light-dark(rgb(255 255 255 / 0.62), rgb(22 26 34 / 0.58));
++  --card-border: light-dark(rgb(255 255 255 / 0.8), rgb(255 255 255 / 0.08));
++  --text: light-dark(#141821, #eef1f6);
++  --muted: light-dark(#5a6374, #9aa3b4);
++  --surface: light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.05));
++  --surface-hover: light-dark(rgb(255 255 255 / 0.95), rgb(255 255 255 / 0.09));
++  --line: light-dark(rgb(20 24 33 / 0.1), rgb(255 255 255 / 0.09));
++  --accent: light-dark(#4e6fa3, #9db8e8);
++  --on-accent: light-dark(#fff, #0d1016);
++  --radius: 14px;
++  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
++
++  color-scheme: light dark;
++  font: message-box;
++  font-size: 15px;
++  color: var(--text);
++  background: var(--bg);
++}
++
++* {
++  box-sizing: border-box;
++}
++
++body {
++  margin: 0;
++  min-height: 100vh;
++  display: grid;
++  place-items: center;
++  padding: 32px 16px;
++  overflow-x: hidden;
++}
++
++.fog {
++  position: fixed;
++  inset: -20%;
++  z-index: -1;
++  filter: blur(80px);
++}
++
++.cloud {
++  position: absolute;
++  width: 55vmax;
++  height: 40vmax;
++  border-radius: 50%;
++  opacity: 0.75;
++  animation: drift 38s var(--ease) infinite alternate;
++}
++
++.cloud.one {
++  background: var(--fog-1);
++  top: 5%;
++  left: 0;
++}
++
++.cloud.two {
++  background: var(--fog-2);
++  bottom: 0;
++  right: 0;
++  animation-duration: 46s;
++  animation-delay: -12s;
++}
++
++.cloud.three {
++  background: var(--fog-3);
++  top: 35%;
++  left: 30%;
++  animation-duration: 54s;
++  animation-delay: -25s;
++}
++
++@keyframes drift {
++  to {
++    transform: translate(8vmax, -5vmax) scale(1.15);
++  }
++}
++
++@media (prefers-reduced-motion: reduce) {
++  .cloud {
++    animation: none;
++  }
++}
++
++.card {
++  width: min(680px, 100%);
++  padding: 40px 44px 28px;
++  border-radius: 28px;
++  background: var(--card);
++  border: 1px solid var(--card-border);
++  backdrop-filter: blur(24px) saturate(1.2);
++  box-shadow: 0 30px 80px light-dark(rgb(40 60 90 / 0.16), rgb(0 0 0 / 0.45));
++}
++
++.steps {
++  display: flex;
++  justify-content: center;
++  gap: 6px;
++  margin: 0 0 28px;
++  padding: 0;
++  list-style: none;
++
++  li {
++    width: 6px;
++    height: 6px;
++    border-radius: 3px;
++    background: var(--line);
++    transition: width 300ms var(--ease), background 300ms;
++
++    &.done {
++      background: color-mix(in srgb, var(--accent) 45%, transparent);
++    }
++
++    &.current {
++      width: 22px;
++      background: var(--accent);
++    }
++  }
++}
++
++.step {
++  animation: enter 380ms var(--ease) both;
++
++  &.back {
++    animation-name: enter-back;
++  }
++}
++
++@keyframes enter {
++  from {
++    opacity: 0;
++    transform: translateX(24px);
++  }
++}
++
++@keyframes enter-back {
++  from {
++    opacity: 0;
++    transform: translateX(-24px);
++  }
++}
++
++@media (prefers-reduced-motion: reduce) {
++  .step {
++    animation: none;
++  }
++}
++
++.hero {
++  text-align: center;
++  padding-block: 8px 12px;
++
++  .logo {
++    width: 96px;
++    height: 96px;
++    filter: drop-shadow(0 12px 30px rgb(54 64 122 / 0.35));
++  }
++
++  .actions {
++    display: flex;
++    flex-direction: column;
++    align-items: center;
++    gap: 10px;
++    margin-top: 28px;
++  }
++}
++
++h1 {
++  font-size: 30px;
++  font-weight: 650;
++  letter-spacing: -0.02em;
++  margin: 20px 0 8px;
++}
++
++h2 {
++  font-size: 24px;
++  font-weight: 650;
++  letter-spacing: -0.015em;
++  margin: 0 0 6px;
++}
++
++h3 {
++  font-size: 12px;
++  font-weight: 600;
++  text-transform: uppercase;
++  letter-spacing: 0.08em;
++  color: var(--muted);
++  margin: 22px 0 10px;
++}
++
++.lead {
++  color: var(--muted);
++  line-height: 1.5;
++  margin: 0 0 20px;
++  text-wrap: pretty;
++}
++
++.hint {
++  color: var(--muted);
++  font-size: 13px;
++  line-height: 1.45;
++  margin: 18px 0 0;
++}
++
++button {
++  font: inherit;
++  color: inherit;
++  border: 0;
++  cursor: pointer;
++  transition:
++    background 160ms,
++    transform 160ms var(--ease),
++    box-shadow 160ms,
++    opacity 160ms;
++
++  &:focus-visible {
++    outline: 2px solid var(--accent);
++    outline-offset: 2px;
++  }
++
++  &:active {
++    transform: scale(0.98);
++  }
++
++  &:disabled {
++    opacity: 0.5;
++    cursor: default;
++  }
++}
++
++.primary {
++  background: var(--accent);
++  color: var(--on-accent);
++  font-weight: 600;
++  padding: 11px 26px;
++  border-radius: 999px;
++  min-width: 140px;
++
++  &:hover {
++    box-shadow: 0 6px 20px color-mix(in srgb, var(--accent) 40%, transparent);
++  }
++}
++
++.ghost {
++  background: var(--surface);
++  border: 1px solid var(--line);
++  padding: 10px 22px;
++  border-radius: 999px;
++
++  &:hover {
++    background: var(--surface-hover);
++  }
++
++  &.small {
++    padding: 6px 14px;
++    font-size: 13px;
++  }
++}
++
++.text {
++  background: none;
++  color: var(--muted);
++  padding: 10px 14px;
++  border-radius: 999px;
++
++  &:hover {
++    color: var(--text);
++  }
++}
++
++.nav {
++  display: flex;
++  align-items: center;
++  gap: 8px;
++  margin-top: 30px;
++  padding-top: 18px;
++  border-top: 1px solid var(--line);
++
++  &[hidden],
++  [hidden] {
++    display: none;
++  }
++
++  .spacer {
++    flex: 1;
++  }
++}
++
++.segmented {
++  display: inline-flex;
++  padding: 4px;
++  gap: 2px;
++  border-radius: 999px;
++  background: var(--surface);
++  border: 1px solid var(--line);
++
++  button {
++    background: none;
++    padding: 7px 18px;
++    border-radius: 999px;
++    color: var(--muted);
++
++    &[aria-checked="true"] {
++      background: var(--accent);
++      color: var(--on-accent);
++    }
++  }
++}
++
++.swatches {
++  display: flex;
++  flex-wrap: wrap;
++  gap: 10px;
++
++  button {
++    width: 38px;
++    height: 38px;
++    border-radius: 50%;
++    background: var(--swatch);
++    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
++
++    &[aria-checked="true"] {
++      box-shadow:
++        0 0 0 3px var(--bg),
++        0 0 0 5px var(--swatch);
++    }
++  }
++}
++
++.cards {
++  display: grid;
++  gap: 12px;
++
++  &.two {
++    grid-template-columns: 1fr 1fr;
++  }
++
++  &.three {
++    grid-template-columns: 1fr 1fr 1fr;
++  }
++}
++
++.option {
++  display: flex;
++  flex-direction: column;
++  align-items: flex-start;
++  gap: 6px;
++  text-align: start;
++  padding: 16px;
++  border-radius: var(--radius);
++  background: var(--surface);
++  border: 1px solid var(--line);
++
++  &:hover {
++    background: var(--surface-hover);
++  }
++
++  &[aria-checked="true"] {
++    border-color: var(--accent);
++    box-shadow: 0 0 0 1px var(--accent);
++  }
++
++  small {
++    color: var(--muted);
++    line-height: 1.4;
++  }
++}
++
++.sketch {
++  position: relative;
++  width: 100%;
++  height: 84px;
++  margin-bottom: 8px;
++  border-radius: 10px;
++  background: color-mix(in srgb, var(--accent) 10%, transparent);
++  border: 1px solid var(--line);
++  overflow: hidden;
++
++  i {
++    position: absolute;
++    border-radius: 4px;
++    background: color-mix(in srgb, var(--text) 18%, transparent);
++  }
++
++  b {
++    position: absolute;
++    border-radius: 6px;
++    background: var(--surface-hover);
++    box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
++  }
++
++  &.vertical {
++    i {
++      left: 8px;
++      width: 46px;
++      height: 9px;
++    }
++
++    i:nth-child(1) {
++      top: 10px;
++      background: var(--accent);
++    }
++
++    i:nth-child(2) {
++      top: 25px;
++    }
++
++    i:nth-child(3) {
++      top: 40px;
++    }
++
++    b {
++      left: 62px;
++      right: 8px;
++      top: 8px;
++      bottom: 8px;
++    }
++  }
++
++  &.horizontal {
++    i {
++      top: 8px;
++      height: 10px;
++      width: 46px;
++    }
++
++    i:nth-child(1) {
++      left: 8px;
++      background: var(--accent);
++    }
++
++    i:nth-child(2) {
++      left: 60px;
++    }
++
++    i:nth-child(3) {
++      left: 112px;
++    }
++
++    b {
++      left: 8px;
++      right: 8px;
++      top: 26px;
++      bottom: 8px;
++    }
++  }
++}
++
++.meter {
++  display: flex;
++  gap: 4px;
++  margin-bottom: 6px;
++
++  i {
++    width: 18px;
++    height: 6px;
++    border-radius: 3px;
++    background: var(--line);
++  }
++
++  &[data-level="1"] i:nth-child(-n + 1),
++  &[data-level="2"] i:nth-child(-n + 2),
++  &[data-level="3"] i {
++    background: var(--accent);
++  }
++}
++
++.list {
++  display: flex;
++  flex-direction: column;
++  gap: 6px;
++  margin-bottom: 14px;
++}
++
++.list-item {
++  cursor: pointer;
++  display: flex;
++  align-items: center;
++  gap: 12px;
++  width: 100%;
++  text-align: start;
++  padding: 10px 12px;
++  border-radius: var(--radius);
++  background: var(--surface);
++  border: 1px solid transparent;
++
++  &:hover {
++    background: var(--surface-hover);
++  }
++
++  &[aria-checked="true"] {
++    border-color: var(--accent);
++  }
++
++  .text-block {
++    flex: 1;
++    display: flex;
++    flex-direction: column;
++    gap: 2px;
++  }
++
++  small {
++    color: var(--muted);
++  }
++
++  .radio {
++    width: 18px;
++    height: 18px;
++    border-radius: 50%;
++    border: 2px solid var(--line);
++    flex: none;
++  }
++
++  &[aria-checked="true"] .radio {
++    border: 5px solid var(--accent);
++  }
++}
++
++.monogram {
++  width: 36px;
++  height: 36px;
++  border-radius: 10px;
++  flex: none;
++  display: grid;
++  place-items: center;
++  font-weight: 700;
++  font-size: 15px;
++  color: #fff;
++  background: var(--mono, var(--accent));
++}
++
++.addons {
++  display: grid;
++  grid-template-columns: 1fr 1fr;
++  gap: 10px;
++}
++
++.addon {
++  display: flex;
++  align-items: flex-start;
++  gap: 12px;
++  padding: 14px;
++  border-radius: var(--radius);
++  background: var(--surface);
++  border: 1px solid var(--line);
++
++  .text-block {
++    flex: 1;
++    display: flex;
++    flex-direction: column;
++    gap: 3px;
++    min-width: 0;
++  }
++
++  small {
++    color: var(--muted);
++    line-height: 1.35;
++  }
++
++  button {
++    align-self: center;
++  }
++
++  .added {
++    color: var(--accent);
++    font-size: 13px;
++    font-weight: 600;
++    align-self: center;
++    white-space: nowrap;
++  }
++}
++
++.switch,
++.row {
++  display: flex;
++  align-items: center;
++  gap: 14px;
++  padding: 12px 2px;
++  border-bottom: 1px solid var(--line);
++
++  &:last-child {
++    border-bottom: 0;
++  }
++
++  > span {
++    flex: 1;
++    display: flex;
++    flex-direction: column;
++    gap: 2px;
++  }
++
++  small {
++    color: var(--muted);
++    line-height: 1.4;
++  }
++}
++
++.switch {
++  cursor: pointer;
++
++  input {
++    order: 2;
++    appearance: none;
++    flex: none;
++    width: 40px;
++    height: 24px;
++    margin: 0;
++    border-radius: 12px;
++    background: var(--line);
++    position: relative;
++    cursor: pointer;
++    transition: background 200ms;
++
++    &::after {
++      content: "";
++      position: absolute;
++      top: 3px;
++      left: 3px;
++      width: 18px;
++      height: 18px;
++      border-radius: 50%;
++      background: #fff;
++      box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
++      transition: transform 200ms var(--ease);
++    }
++
++    &:checked {
++      background: var(--accent);
++    }
++
++    &:checked::after {
++      transform: translateX(16px);
++    }
++
++    &:focus-visible {
++      outline: 2px solid var(--accent);
++      outline-offset: 2px;
++    }
++  }
++}
++
++.vertical-only {
++  margin-top: 12px;
++
++  &[hidden] {
++    display: none;
++  }
++}
++
++@media (width < 620px) {
++  .card {
++    padding: 28px 20px 20px;
++  }
++
++  .cards.two,
++  .cards.three,
++  .addons {
++    grid-template-columns: 1fr;
++  }
++}
+diff --git a/browser/components/nebbia/content/setup.html b/browser/components/nebbia/content/setup.html
+new file mode 100644
+index 0000000000..e2284c43a2
+--- /dev/null
++++ b/browser/components/nebbia/content/setup.html
+@@ -0,0 +1,204 @@
++<!doctype html>
++<!-- This Source Code Form is subject to the terms of the Mozilla Public
++   - License, v. 2.0. If a copy of the MPL was not distributed with this
++   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
++<!-- about:setup, Nebbia's first-run setup. Loads nothing from the network. -->
++<html>
++  <head>
++    <meta charset="utf-8" />
++    <meta name="color-scheme" content="light dark" />
++    <meta
++      http-equiv="Content-Security-Policy"
++      content="default-src 'none'; script-src chrome:; style-src chrome:; img-src chrome:; object-src 'none'"
++    />
++    <title data-l10n-id="nebbia-setup-page-title"></title>
++    <link rel="localization" href="branding/brand.ftl" />
++    <link rel="localization" href="browser/nebbia-setup.ftl" />
++    <link rel="stylesheet" href="chrome://browser/content/nebbia/setup.css" />
++    <script type="module" src="chrome://browser/content/nebbia/setup.mjs"></script>
++  </head>
++  <body>
++    <div class="fog" aria-hidden="true">
++      <div class="cloud one"></div>
++      <div class="cloud two"></div>
++      <div class="cloud three"></div>
++    </div>
++
++    <main class="card" aria-live="polite">
++      <ol class="steps" aria-hidden="true"></ol>
++
++      <!-- 1. Welcome and import -->
++      <section class="step hero" data-step="welcome">
++        <img class="logo" src="chrome://branding/content/about-logo.svg" alt="" />
++        <h1 data-l10n-id="nebbia-setup-welcome-title"></h1>
++        <p class="lead" data-l10n-id="nebbia-setup-welcome-text"></p>
++        <div class="actions">
++          <button class="primary" data-action="import" data-l10n-id="nebbia-setup-import"></button>
++          <button class="ghost" data-action="next" data-l10n-id="nebbia-setup-start-fresh"></button>
++        </div>
++        <p class="hint" data-l10n-id="nebbia-setup-import-hint"></p>
++      </section>
++
++      <!-- 2. Appearance -->
++      <section class="step" data-step="appearance" hidden>
++        <h2 data-l10n-id="nebbia-setup-appearance-title"></h2>
++        <p class="lead" data-l10n-id="nebbia-setup-appearance-text"></p>
++        <h3 data-l10n-id="nebbia-setup-mode"></h3>
++        <div class="segmented" role="radiogroup" data-choice="mode">
++          <button role="radio" data-value="system" data-l10n-id="nebbia-setup-mode-system"></button>
++          <button role="radio" data-value="light" data-l10n-id="nebbia-setup-mode-light"></button>
++          <button role="radio" data-value="dark" data-l10n-id="nebbia-setup-mode-dark"></button>
++        </div>
++        <h3 data-l10n-id="nebbia-setup-accent"></h3>
++        <div class="swatches" role="radiogroup" data-choice="accent"></div>
++        <h3 data-l10n-id="nebbia-setup-layout"></h3>
++        <label class="switch">
++          <input type="checkbox" data-pref="nebbia.ui.floating" />
++          <span>
++            <strong data-l10n-id="nebbia-setup-floating"></strong>
++            <small data-l10n-id="nebbia-setup-floating-text"></small>
++          </span>
++        </label>
++      </section>
++
++      <!-- 3. Tabs -->
++      <section class="step" data-step="tabs" hidden>
++        <h2 data-l10n-id="nebbia-setup-tabs-title"></h2>
++        <p class="lead" data-l10n-id="nebbia-setup-tabs-text"></p>
++        <div class="cards two" role="radiogroup" data-choice="tabs">
++          <button role="radio" class="option" data-value="vertical">
++            <span class="sketch vertical" aria-hidden="true"><i></i><i></i><i></i><b></b></span>
++            <strong data-l10n-id="nebbia-setup-tabs-vertical"></strong>
++            <small data-l10n-id="nebbia-setup-tabs-vertical-text"></small>
++          </button>
++          <button role="radio" class="option" data-value="horizontal">
++            <span class="sketch horizontal" aria-hidden="true"><i></i><i></i><i></i><b></b></span>
++            <strong data-l10n-id="nebbia-setup-tabs-horizontal"></strong>
++            <small data-l10n-id="nebbia-setup-tabs-horizontal-text"></small>
++          </button>
++        </div>
++        <div class="vertical-only">
++          <label class="switch">
++            <input type="checkbox" data-setting="expandOnHover" />
++            <span>
++              <strong data-l10n-id="nebbia-setup-expand-on-hover"></strong>
++              <small data-l10n-id="nebbia-setup-expand-on-hover-text"></small>
++            </span>
++          </label>
++          <label class="switch">
++            <input type="checkbox" data-pref="nebbia.ui.compact" />
++            <span>
++              <strong data-l10n-id="nebbia-setup-compact"></strong>
++              <small data-l10n-id="nebbia-setup-compact-text"></small>
++            </span>
++          </label>
++        </div>
++      </section>
++
++      <!-- 4. Privacy -->
++      <section class="step" data-step="privacy" hidden>
++        <h2 data-l10n-id="nebbia-setup-privacy-title"></h2>
++        <p class="lead" data-l10n-id="nebbia-setup-privacy-text"></p>
++        <div class="cards three" role="radiogroup" data-choice="privacy">
++          <button role="radio" class="option" data-value="standard">
++            <span class="meter" data-level="1" aria-hidden="true"><i></i><i></i><i></i></span>
++            <strong data-l10n-id="nebbia-setup-privacy-standard"></strong>
++            <small data-l10n-id="nebbia-setup-privacy-standard-text"></small>
++          </button>
++          <button role="radio" class="option" data-value="strict">
++            <span class="meter" data-level="2" aria-hidden="true"><i></i><i></i><i></i></span>
++            <strong data-l10n-id="nebbia-setup-privacy-strict"></strong>
++            <small data-l10n-id="nebbia-setup-privacy-strict-text"></small>
++          </button>
++          <button role="radio" class="option" data-value="maximum">
++            <span class="meter" data-level="3" aria-hidden="true"><i></i><i></i><i></i></span>
++            <strong data-l10n-id="nebbia-setup-privacy-maximum"></strong>
++            <small data-l10n-id="nebbia-setup-privacy-maximum-text"></small>
++          </button>
++        </div>
++        <p class="hint" data-l10n-id="nebbia-setup-privacy-hint"></p>
++      </section>
++
++      <!-- 5. Search -->
++      <section class="step" data-step="search" hidden>
++        <h2 data-l10n-id="nebbia-setup-search-title"></h2>
++        <p class="lead" data-l10n-id="nebbia-setup-search-text"></p>
++        <div class="list" role="radiogroup" data-choice="search"></div>
++        <label class="switch">
++          <input type="checkbox" data-pref="browser.search.suggest.enabled" />
++          <span>
++            <strong data-l10n-id="nebbia-setup-suggestions"></strong>
++            <small data-l10n-id="nebbia-setup-suggestions-text"></small>
++          </span>
++        </label>
++      </section>
++
++      <!-- 6. Common settings -->
++      <section class="step" data-step="settings" hidden>
++        <h2 data-l10n-id="nebbia-setup-settings-title"></h2>
++        <p class="lead" data-l10n-id="nebbia-setup-settings-text"></p>
++        <label class="switch">
++          <input type="checkbox" data-setting="restoreSession" />
++          <span><strong data-l10n-id="nebbia-setup-restore-session"></strong></span>
++        </label>
++        <label class="switch">
++          <input type="checkbox" data-setting="bookmarksToolbar" />
++          <span><strong data-l10n-id="nebbia-setup-bookmarks-toolbar"></strong></span>
++        </label>
++        <label class="switch">
++          <input type="checkbox" data-pref="dom.security.https_only_mode" />
++          <span>
++            <strong data-l10n-id="nebbia-setup-https-only"></strong>
++            <small data-l10n-id="nebbia-setup-https-only-text"></small>
++          </span>
++        </label>
++        <label class="switch">
++          <input type="checkbox" data-setting="doh" />
++          <span>
++            <strong data-l10n-id="nebbia-setup-doh"></strong>
++            <small data-l10n-id="nebbia-setup-doh-text"></small>
++          </span>
++        </label>
++        <div class="row">
++          <span>
++            <strong data-l10n-id="nebbia-setup-default-browser"></strong>
++            <small class="default-state"></small>
++          </span>
++          <button class="ghost small" data-action="default-browser" data-l10n-id="nebbia-setup-make-default"></button>
++        </div>
++      </section>
++
++      <!-- 7. Extensions -->
++      <section class="step" data-step="extensions" hidden>
++        <h2 data-l10n-id="nebbia-setup-extensions-title"></h2>
++        <p class="lead" data-l10n-id="nebbia-setup-extensions-text"></p>
++        <div class="addons" data-addons="extensions"></div>
++      </section>
++
++      <!-- 8. Passwords -->
++      <section class="step" data-step="passwords" hidden>
++        <h2 data-l10n-id="nebbia-setup-passwords-title"></h2>
++        <p class="lead" data-l10n-id="nebbia-setup-passwords-text"></p>
++        <div class="list" role="radiogroup" data-choice="passwords"></div>
++        <p class="hint" data-l10n-id="nebbia-setup-passwords-hint"></p>
++      </section>
++
++      <!-- Done -->
++      <section class="step hero" data-step="done" hidden>
++        <img class="logo" src="chrome://branding/content/about-logo.svg" alt="" />
++        <h1 data-l10n-id="nebbia-setup-done-title"></h1>
++        <p class="lead" data-l10n-id="nebbia-setup-done-text"></p>
++        <div class="actions">
++          <button class="primary" data-action="finish" data-l10n-id="nebbia-setup-start-browsing"></button>
++        </div>
++      </section>
++
++      <footer class="nav">
++        <button class="ghost" data-action="back" data-l10n-id="nebbia-setup-back"></button>
++        <span class="spacer"></span>
++        <button class="text" data-action="skip-all" data-l10n-id="nebbia-setup-skip-all"></button>
++        <button class="primary" data-action="next" data-l10n-id="nebbia-setup-continue"></button>
++      </footer>
++    </main>
++  </body>
++</html>
+diff --git a/browser/components/nebbia/content/setup.mjs b/browser/components/nebbia/content/setup.mjs
+new file mode 100644
+index 0000000000..326a2a6d32
+--- /dev/null
++++ b/browser/components/nebbia/content/setup.mjs
+@@ -0,0 +1,556 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++const { AddonManager } = ChromeUtils.importESModule(
++  "resource://gre/modules/AddonManager.sys.mjs"
++);
++const { MigrationUtils } = ChromeUtils.importESModule(
++  "moz-src:///browser/components/migration/MigrationUtils.sys.mjs"
++);
++const { SearchService } = ChromeUtils.importESModule(
++  "moz-src:///toolkit/components/search/SearchService.sys.mjs"
++);
++
++const STEPS = [
++  "welcome",
++  "appearance",
++  "tabs",
++  "privacy",
++  "search",
++  "settings",
++  "extensions",
++  "passwords",
++  "done",
++];
++
++// Accents match the palettes in browser/themes/shared/nebbia/ui.css.
++const ACCENTS = {
++  fog: "light-dark(#4e6fa3, #9db8e8)",
++  lagoon: "light-dark(#1f8a96, #6fd0da)",
++  pine: "light-dark(#2f8a57, #7fd3a0)",
++  dusk: "light-dark(#6a4fc4, #b9a5ff)",
++  rose: "light-dark(#c2457a, #f49ac0)",
++  ember: "light-dark(#c4561f, #ffab7a)",
++  sand: "light-dark(#9a7423, #e6c27a)",
++  graphite: "light-dark(#4a5260, #b5bcc8)",
++};
++
++const SEARCH_ENGINES = [
++  ["ddg", "ddg"],
++  ["startpage", "startpage"],
++  ["nebbia-brave", "brave"],
++  ["qwant", "qwant"],
++  ["ecosia", "ecosia"],
++  ["nebbia-mojeek", "mojeek"],
++];
++
++const amo = slug =>
++  `https://addons.mozilla.org/firefox/downloads/latest/${slug}/latest.xpi`;
++
++const EXTENSIONS = [
++  ["uBlock0@raymondhill.net", "uBlock Origin", "ublock-origin", "ublock", "#800000"],
++  ["addon@darkreader.org", "Dark Reader", "darkreader", "darkreader", "#2b2f3a"],
++  ["gdpr@cavi.au.dk", "Consent-O-Matic", "consent-o-matic", "consent-o-matic", "#3b7d4f"],
++  ["sponsorBlocker@ajay.app", "SponsorBlock", "sponsorblock", "sponsorblock", "#c0392b"],
++  ["{b86e4813-687a-43e6-ab65-0bde4ab75758}", "LocalCDN", "localcdn-fork-of-decentraleyes", "localcdn", "#2e7d6b"],
++  ["@testpilot-containers", "Multi-Account Containers", "multi-account-containers", "containers", "#5b4bb7"],
++];
++
++const PASSWORD_MANAGERS = [
++  ["{446900e4-71c2-419f-a6a7-df9c091e268b}", "Bitwarden", "bitwarden-password-manager", "bitwarden", "#175ddc"],
++  ["78272b6fa58f4a1abaac99321d503a20@proton.me", "Proton Pass", "proton-pass", "proton-pass", "#6d4aff"],
++  ["keepassxc-browser@keepassxc.org", "KeePassXC-Browser", "keepassxc-browser", "keepassxc", "#4a8c3c"],
++  ["{d634138d-c276-4fc8-924b-40a0ea21d284}", "1Password", "1password-x-password-manager", "1password", "#1a7cf5"],
++];
++
++const prefs = Services.prefs;
++const chromeWindow = window.browsingContext.topChromeWindow;
++let current = 0;
++
++const $ = (selector, root = document) => root.querySelector(selector);
++const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
++
++function el(tag, attrs = {}, ...children) {
++  let node = document.createElement(tag);
++  for (let [name, value] of Object.entries(attrs)) {
++    if (name == "l10n") {
++      let { id, args } = typeof value == "string" ? { id: value } : value;
++      document.l10n.setAttributes(node, id, args);
++    } else if (name == "style") {
++      node.style.cssText = value;
++    } else {
++      node.setAttribute(name, value);
++    }
++  }
++  node.append(...children);
++  return node;
++}
++
++function monogram(name, color) {
++  return el("span", { class: "monogram", style: `--mono: ${color}` }, name[0]);
++}
++
++function radio(group, value) {
++  for (let option of $$(`[data-choice="${group}"] [role="radio"]`)) {
++    option.setAttribute("aria-checked", option.dataset.value == value);
++  }
++}
++
++// Navigation
++
++function show(index, { back = false } = {}) {
++  current = Math.max(0, Math.min(index, STEPS.length - 1));
++  for (let section of $$(".step")) {
++    let active = section.dataset.step == STEPS[current];
++    section.hidden = !active;
++    section.classList.toggle("back", active && back);
++  }
++  $$(".steps li").forEach((dot, i) => {
++    dot.classList.toggle("current", i == current);
++    dot.classList.toggle("done", i < current);
++  });
++  let name = STEPS[current];
++  $(".nav").hidden = name == "welcome" || name == "done";
++  $('[data-step="' + name + '"]').querySelector("button, input")?.focus({
++    focusVisible: false,
++  });
++}
++
++function buildDots() {
++  let dots = $(".steps");
++  for (let i = 0; i < STEPS.length; i++) {
++    dots.append(el("li"));
++  }
++}
++
++// Appearance
++
++function systemMode() {
++  let value = prefs.getIntPref("ui.systemUsesDarkTheme", -1);
++  return value == 0 ? "light" : value == 1 ? "dark" : "system";
++}
++
++function setMode(mode) {
++  if (mode == "system") {
++    prefs.clearUserPref("ui.systemUsesDarkTheme");
++  } else {
++    prefs.setIntPref("ui.systemUsesDarkTheme", mode == "dark" ? 1 : 0);
++  }
++  radio("mode", mode);
++}
++
++function setAccent(name) {
++  if (!(name in ACCENTS)) {
++    return;
++  }
++  prefs.setStringPref("nebbia.ui.accent", name);
++  document.documentElement.style.setProperty("--accent", ACCENTS[name]);
++  radio("accent", name);
++}
++
++function buildAccents() {
++  let box = $('[data-choice="accent"]');
++  for (let [name, color] of Object.entries(ACCENTS)) {
++    box.append(
++      el("button", {
++        role: "radio",
++        "data-value": name,
++        style: `--swatch: ${color}`,
++        l10n: { id: "nebbia-setup-accent-option", args: { name } },
++      })
++    );
++  }
++}
++
++// Tabs
++
++function setTabs(layout) {
++  let vertical = layout == "vertical";
++  if (vertical) {
++    prefs.setBoolPref("sidebar.revamp", true);
++  }
++  prefs.setBoolPref("sidebar.verticalTabs", vertical);
++  $(".vertical-only").hidden = !vertical;
++  radio("tabs", layout);
++}
++
++// Privacy, with the same three levels as Settings (patch 0107).
++
++function privacyLevel() {
++  if (!prefs.getBoolPref("privacy.resistFingerprinting", false)) {
++    return "standard";
++  }
++  return prefs.getBoolPref("privacy.resistFingerprinting.letterboxing", false) &&
++    prefs.getBoolPref("webgl.disabled", false)
++    ? "maximum"
++    : "strict";
++}
++
++function setPrivacy(level) {
++  let maximum = level == "maximum";
++  prefs.setBoolPref("privacy.resistFingerprinting", level != "standard");
++  prefs.setBoolPref("privacy.resistFingerprinting.letterboxing", maximum);
++  prefs.setBoolPref("webgl.disabled", maximum);
++  radio("privacy", level);
++}
++
++// Search
++
++async function builtInEngines() {
++  await SearchService.init();
++  let engines = await SearchService.getAppProvidedEngines();
++  return new Map(engines.map(engine => [engine.id, engine]));
++}
++
++async function buildSearch() {
++  let builtIn = await builtInEngines();
++  let box = $('[data-choice="search"]');
++  let current = await SearchService.getDefault();
++  for (let [id, key] of SEARCH_ENGINES) {
++    let engine = builtIn.get(id);
++    if (!engine) {
++      continue;
++    }
++    box.append(
++      el(
++        "div",
++        { role: "radio", tabindex: "0", class: "list-item", "data-value": id },
++        el("span", { class: "radio" }),
++        el(
++          "span",
++          { class: "text-block" },
++          el("strong", {}, engine.name),
++          el("small", { l10n: `nebbia-setup-search-${key}` })
++        )
++      )
++    );
++  }
++  radio("search", current?.id);
++}
++
++async function setSearch(id) {
++  let engine = (await builtInEngines()).get(id);
++  if (!engine || !SEARCH_ENGINES.some(([e]) => e == id)) {
++    return;
++  }
++  await SearchService.setDefault(engine, SearchService.CHANGE_REASON.USER);
++  radio("search", id);
++}
++
++// Common settings
++
++const SETTINGS = {
++  restoreSession: {
++    get: () => prefs.getIntPref("browser.startup.page", 1) == 3,
++    set: on => prefs.setIntPref("browser.startup.page", on ? 3 : 1),
++  },
++  bookmarksToolbar: {
++    get: () =>
++      prefs.getStringPref("browser.toolbars.bookmarks.visibility", "") ==
++      "always",
++    set: on =>
++      prefs.setStringPref(
++        "browser.toolbars.bookmarks.visibility",
++        on ? "always" : "never"
++      ),
++  },
++  doh: {
++    get: () => [2, 3].includes(prefs.getIntPref("network.trr.mode", 0)),
++    set: on => prefs.setIntPref("network.trr.mode", on ? 2 : 0),
++  },
++  expandOnHover: {
++    get: () =>
++      prefs.getStringPref("sidebar.visibility", "") == "expand-on-hover",
++    set: on =>
++      prefs.setStringPref(
++        "sidebar.visibility",
++        on ? "expand-on-hover" : "always-show"
++      ),
++  },
++};
++
++function bindSwitches() {
++  for (let input of $$("input[data-pref]")) {
++    input.checked = prefs.getBoolPref(input.dataset.pref, false);
++    input.addEventListener("change", () =>
++      prefs.setBoolPref(input.dataset.pref, input.checked)
++    );
++  }
++  for (let input of $$("input[data-setting]")) {
++    let setting = SETTINGS[input.dataset.setting];
++    input.checked = setting.get();
++    input.addEventListener("change", () => setting.set(input.checked));
++  }
++}
++
++function updateDefaultBrowser() {
++  let isDefault = false;
++  try {
++    isDefault = chromeWindow.getShellService().isDefaultBrowser(false, true);
++  } catch (e) {}
++  document.l10n.setAttributes(
++    $(".default-state"),
++    isDefault ? "nebbia-setup-is-default" : "nebbia-setup-not-default"
++  );
++  $('[data-action="default-browser"]').hidden = isDefault;
++}
++
++async function makeDefault() {
++  try {
++    await chromeWindow.getShellService().setAsDefault();
++  } catch (e) {
++    console.error(e);
++  }
++  updateDefaultBrowser();
++}
++
++// Add-ons: installed only on a click, through the usual permission prompt.
++
++async function install(slug) {
++  let addonInstall = await AddonManager.getInstallForURL(amo(slug), {
++    telemetryInfo: { source: "about:setup" },
++  });
++  AddonManager.installAddonFromAOM(
++    window.browsingContext.embedderElement,
++    document.documentURIObject,
++    addonInstall
++  );
++}
++
++async function addonState(id) {
++  let addon = await AddonManager.getAddonByID(id);
++  return addon && !addon.appDisabled;
++}
++
++async function addonControl(id, slug, key, name) {
++  if (await addonState(id)) {
++    return el("span", {
++      class: "added",
++      l10n: id == "uBlock0@raymondhill.net" ? "nebbia-setup-included" : "nebbia-setup-added",
++    });
++  }
++  let button = el("button", {
++    class: "ghost small",
++    l10n: { id: "nebbia-setup-add", args: { name } },
++  });
++  button.addEventListener("click", event => {
++    event.stopPropagation();
++    install(slug).catch(console.error);
++  });
++  return button;
++}
++
++async function buildExtensions() {
++  let box = $('[data-addons="extensions"]');
++  let cards = [];
++  for (let [id, name, slug, key, color] of EXTENSIONS) {
++    cards.push(
++      el(
++        "div",
++        { class: "addon", "data-id": id },
++        monogram(name, color),
++        el(
++          "span",
++          { class: "text-block" },
++          el("strong", {}, name),
++          el("small", { l10n: `nebbia-setup-ext-${key}` })
++        ),
++        await addonControl(id, slug, key, name)
++      )
++    );
++  }
++  box.replaceChildren(...cards);
++}
++
++function passwordChoice() {
++  return prefs.getStringPref("nebbia.setup.passwords", "builtin");
++}
++
++async function buildPasswords() {
++  let box = $('[data-choice="passwords"]');
++  let rows = [
++    el(
++      "div",
++      { role: "radio", tabindex: "0", class: "list-item", "data-value": "builtin" },
++      el("span", { class: "radio" }),
++      el("img", {
++        class: "monogram",
++        src: "chrome://branding/content/about-logo.svg",
++        alt: "",
++      }),
++      el(
++        "span",
++        { class: "text-block" },
++        el("strong", { l10n: "nebbia-setup-pw-builtin" }),
++        el("small", { l10n: "nebbia-setup-pw-builtin-text" })
++      )
++    ),
++  ];
++  for (let [id, name, slug, key, color] of PASSWORD_MANAGERS) {
++    rows.push(
++      el(
++        "div",
++        { role: "radio", tabindex: "0", class: "list-item", "data-value": id },
++        el("span", { class: "radio" }),
++        monogram(name, color),
++        el(
++          "span",
++          { class: "text-block" },
++          el("strong", {}, name),
++          el("small", { l10n: `nebbia-setup-pw-${key}` })
++        ),
++        await addonControl(id, slug, key, name)
++      )
++    );
++  }
++  rows.push(
++    el(
++      "div",
++      { role: "radio", tabindex: "0", class: "list-item", "data-value": "none" },
++      el("span", { class: "radio" }),
++      el(
++        "span",
++        { class: "text-block" },
++        el("strong", { l10n: "nebbia-setup-pw-none" }),
++        el("small", { l10n: "nebbia-setup-pw-none-text" })
++      )
++    )
++  );
++  box.replaceChildren(...rows);
++  radio("passwords", passwordChoice());
++}
++
++// Nebbia offers to save passwords only when it is the chosen manager.
++function setPasswords(value) {
++  let known =
++    value == "builtin" ||
++    value == "none" ||
++    PASSWORD_MANAGERS.some(([id]) => id == value);
++  if (!known) {
++    return;
++  }
++  prefs.setStringPref("nebbia.setup.passwords", value);
++  prefs.setBoolPref("signon.rememberSignons", value == "builtin");
++  radio("passwords", value);
++}
++
++const addonListener = {
++  onInstalled: () => refreshAddons(),
++  onEnabled: () => refreshAddons(),
++  onUninstalled: () => refreshAddons(),
++};
++
++let refreshing = null;
++function refreshAddons() {
++  refreshing ??= Promise.all([buildExtensions(), buildPasswords()]).finally(
++    () => (refreshing = null)
++  );
++}
++
++// Actions
++
++async function importData() {
++  let closed = new Promise(resolve => {
++    let topics = ["MigrationWizard:Closed", "MigrationWizard:Destroyed"];
++    let observer = () => {
++      topics.forEach(t => Services.obs.removeObserver(observer, t));
++      resolve();
++    };
++    topics.forEach(t => Services.obs.addObserver(observer, t));
++  });
++  MigrationUtils.showMigrationWizard(chromeWindow, {
++    entrypoint: MigrationUtils.MIGRATION_ENTRYPOINTS.NEWTAB,
++    tabModal: true,
++  });
++  await closed;
++  show(current + 1);
++}
++
++function finish() {
++  let gBrowser = chromeWindow.gBrowser;
++  let tab = gBrowser.getTabForBrowser(window.browsingContext.embedderElement);
++  chromeWindow.BrowserCommands.openTab();
++  if (tab) {
++    gBrowser.removeTab(tab);
++  }
++}
++
++const CHOICES = {
++  mode: setMode,
++  accent: setAccent,
++  tabs: setTabs,
++  privacy: setPrivacy,
++  search: id => setSearch(id).catch(console.error),
++  passwords: setPasswords,
++};
++
++document.addEventListener("click", event => {
++  let target = event.target.closest("button, [role=radio]");
++  if (!target) {
++    return;
++  }
++  let group = target.closest("[data-choice]")?.dataset.choice;
++  if (group && target.getAttribute("role") == "radio") {
++    if (target.localName == "button" || event.target.closest("button") == null) {
++      CHOICES[group](target.dataset.value);
++    }
++    return;
++  }
++  switch (target.dataset.action) {
++    case "next":
++      show(current + 1);
++      break;
++    case "back":
++      show(current - 1, { back: true });
++      break;
++    case "skip-all":
++      show(STEPS.length - 1);
++      break;
++    case "import":
++      importData().catch(console.error);
++      break;
++    case "default-browser":
++      makeDefault();
++      break;
++    case "finish":
++      finish();
++      break;
++  }
++});
++
++document.addEventListener("keydown", event => {
++  let target = event.target;
++  if (
++    (event.key == "Enter" || event.key == " ") &&
++    target.localName == "div" &&
++    target.getAttribute("role") == "radio"
++  ) {
++    event.preventDefault();
++    target.click();
++  } else if (event.key == "Enter" && target.localName != "button") {
++    show(current + 1);
++  } else if (event.key == "ArrowLeft" && event.altKey) {
++    show(current - 1, { back: true });
++  }
++});
++
++async function init() {
++  buildDots();
++  buildAccents();
++  radio("mode", systemMode());
++  setAccent(prefs.getStringPref("nebbia.ui.accent", "fog"));
++  radio("tabs", prefs.getBoolPref("sidebar.verticalTabs", false) ? "vertical" : "horizontal");
++  $(".vertical-only").hidden = !prefs.getBoolPref("sidebar.verticalTabs", false);
++  radio("privacy", privacyLevel());
++  bindSwitches();
++  updateDefaultBrowser();
++  AddonManager.addAddonListener(addonListener);
++  window.addEventListener("unload", () =>
++    AddonManager.removeAddonListener(addonListener)
++  );
++  show(0);
++  await Promise.all([buildSearch(), buildExtensions(), buildPasswords()]);
++}
++
++init().catch(console.error);
+diff --git a/browser/components/nebbia/jar.mn b/browser/components/nebbia/jar.mn
+new file mode 100644
+index 0000000000..031edb61b3
+--- /dev/null
++++ b/browser/components/nebbia/jar.mn
+@@ -0,0 +1,8 @@
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this
++# file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++browser.jar:
++    content/browser/nebbia/setup.html  (content/setup.html)
++    content/browser/nebbia/setup.css   (content/setup.css)
++    content/browser/nebbia/setup.mjs   (content/setup.mjs)
+diff --git a/browser/locales/en-US/browser/nebbia-setup.ftl b/browser/locales/en-US/browser/nebbia-setup.ftl
+new file mode 100644
+index 0000000000..73a9e49e33
+--- /dev/null
++++ b/browser/locales/en-US/browser/nebbia-setup.ftl
+@@ -0,0 +1,127 @@
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this
++# file, You can obtain one at http://mozilla.org/MPL/2.0/.
++
++## about:setup, Nebbia's first-run setup (browser/components/nebbia/content/setup.html)
++
++nebbia-setup-page-title = Welcome to { -brand-short-name }
++
++nebbia-setup-back = Back
++nebbia-setup-continue = Continue
++nebbia-setup-skip-all = Skip setup
++
++nebbia-setup-welcome-title = Welcome to { -brand-short-name }
++nebbia-setup-welcome-text = A quiet, private browser. A few choices and you are ready; everything can be changed later in Settings.
++nebbia-setup-import = Import from another browser
++nebbia-setup-start-fresh = Start fresh
++nebbia-setup-import-hint = Bookmarks, history and passwords are copied on this computer. Nothing is sent anywhere.
++
++nebbia-setup-appearance-title = Make it yours
++nebbia-setup-appearance-text = Changes apply right away, so you can see them behind this page.
++nebbia-setup-mode = Mode
++nebbia-setup-mode-system = System
++nebbia-setup-mode-light = Light
++nebbia-setup-mode-dark = Dark
++nebbia-setup-accent = Accent
++# Variables:
++#   $name (String) - Internal name of the accent colour, e.g. "lagoon"
++nebbia-setup-accent-option =
++    .title = { $name ->
++        [fog] Fog
++        [lagoon] Lagoon
++        [pine] Pine
++        [dusk] Dusk
++        [rose] Rose
++        [ember] Ember
++        [sand] Sand
++       *[graphite] Graphite
++    }
++    .aria-label = { $name ->
++        [fog] Fog
++        [lagoon] Lagoon
++        [pine] Pine
++        [dusk] Dusk
++        [rose] Rose
++        [ember] Ember
++        [sand] Sand
++       *[graphite] Graphite
++    }
++nebbia-setup-layout = Layout
++nebbia-setup-floating = Floating page
++nebbia-setup-floating-text = The page sits on the window with rounded corners and a soft margin.
++
++nebbia-setup-tabs-title = Where should tabs live?
++nebbia-setup-tabs-text = You can switch at any time from the tab context menu.
++nebbia-setup-tabs-vertical = Vertical
++nebbia-setup-tabs-vertical-text = In a sidebar, with room for long titles. Pinned tabs become tiles on top.
++nebbia-setup-tabs-horizontal = Horizontal
++nebbia-setup-tabs-horizontal-text = In a row above the page, as in most browsers.
++nebbia-setup-expand-on-hover = Slim sidebar
++nebbia-setup-expand-on-hover-text = Show only icons, and expand the sidebar when the pointer moves over it.
++nebbia-setup-compact = Hide the toolbar
++nebbia-setup-compact-text = The address bar slides in when you need it: move the pointer to the top edge or press Ctrl+L.
++
++nebbia-setup-privacy-title = How private?
++nebbia-setup-privacy-text = Trackers and third-party cookies are blocked at every level. The level decides how much your browser hides what makes it unique.
++nebbia-setup-privacy-standard = Standard
++nebbia-setup-privacy-standard-text = Sites get slightly altered data. Nothing breaks.
++nebbia-setup-privacy-strict = Strict
++nebbia-setup-privacy-strict-text = Recommended. You look like many other users. Sites see UTC time and a light theme.
++nebbia-setup-privacy-maximum = Maximum
++nebbia-setup-privacy-maximum-text = Also adds margins around pages and turns off WebGL. Maps and 3D can break.
++nebbia-setup-privacy-hint = You can change the level, or make an exception, in Settings → Privacy and security.
++
++nebbia-setup-search-title = Search engine
++nebbia-setup-search-text = Used by the address bar. None of these builds a profile of you.
++nebbia-setup-search-ddg = Private, no search history tied to you.
++nebbia-setup-search-startpage = Google's results, fetched without your data.
++nebbia-setup-search-brave = Its own independent index.
++nebbia-setup-search-qwant = European, from France.
++nebbia-setup-search-ecosia = Uses its profits to plant trees.
++nebbia-setup-search-mojeek = Independent index, from the United Kingdom.
++nebbia-setup-suggestions = Search suggestions
++nebbia-setup-suggestions-text = What you type is sent to the search engine as you type.
++
++nebbia-setup-settings-title = A few settings
++nebbia-setup-settings-text = The ones people change most often.
++nebbia-setup-restore-session = Reopen the tabs from last time
++nebbia-setup-bookmarks-toolbar = Always show the bookmarks toolbar
++nebbia-setup-https-only = HTTPS-Only mode
++nebbia-setup-https-only-text = Ask before opening a site without encryption.
++nebbia-setup-doh = Encrypted DNS
++nebbia-setup-doh-text = Resolve addresses with Quad9 over HTTPS, so your network cannot see them.
++nebbia-setup-default-browser = Default browser
++nebbia-setup-is-default = { -brand-short-name } opens your links.
++nebbia-setup-not-default = Another browser opens your links.
++nebbia-setup-make-default = Make default
++
++nebbia-setup-extensions-title = Recommended extensions
++nebbia-setup-extensions-text = Open source and widely used. Each one asks for its permissions before it is added.
++nebbia-setup-ext-ublock = Blocks ads, trackers and malicious sites.
++nebbia-setup-ext-darkreader = A dark theme for every website.
++nebbia-setup-ext-consent-o-matic = Answers cookie banners for you, refusing what is not needed.
++nebbia-setup-ext-sponsorblock = Skips sponsored segments in YouTube videos.
++nebbia-setup-ext-localcdn = Serves common web libraries locally instead of from third parties.
++nebbia-setup-ext-containers = Keeps sites apart, each with its own cookies.
++nebbia-setup-included = Included
++nebbia-setup-added = Added
++# Variables:
++#   $name (String) - Name of the extension
++nebbia-setup-add = Add
++    .aria-label = Add { $name }
++
++nebbia-setup-passwords-title = Passwords
++nebbia-setup-passwords-text = Pick the manager you want to use. { -brand-short-name } only offers to save passwords when it is the one you pick.
++nebbia-setup-pw-builtin = { -brand-short-name }
++nebbia-setup-pw-builtin-text = Built in, stored on this computer.
++nebbia-setup-pw-bitwarden = Open source, with a free plan. Cloud or self-hosted.
++nebbia-setup-pw-proton-pass = Open source and end-to-end encrypted, from Switzerland.
++nebbia-setup-pw-keepassxc = Open source. Uses the KeePassXC app on this computer, no cloud.
++nebbia-setup-pw-1password = Paid, end-to-end encrypted, in the cloud.
++nebbia-setup-pw-none = None
++nebbia-setup-pw-none-text = { -brand-short-name } will not offer to save passwords.
++nebbia-setup-passwords-hint = Choosing an extension here does not add it: use its Add button.
++
++nebbia-setup-done-title = All set
++nebbia-setup-done-text = Enjoy the quiet. You can open this setup again at about:setup.
++nebbia-setup-start-browsing = Start browsing

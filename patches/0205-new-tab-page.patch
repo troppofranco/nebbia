@@ -1,0 +1,67 @@
+Nebbia: the new tab page is fog and the logo.
+
+Nebbia turns Firefox's new tab page off (browser.newtabpage.enabled,
+prefs/nebbia.js): it runs in its own process and keeps a hidden copy
+preloaded, about 40 MB, for shortcuts, stories and weather that Nebbia
+already disables. Firefox then opens new tabs on blanktab.html, a white
+page; as in Zen, the address bar has the focus and the page is calm.
+
+This gives blanktab.html Nebbia's look: a stylesheet with three soft
+gradients and the logo, in light and dark. Still no script; the CSP adds
+only img-src chrome: for the logo. High contrast keeps the plain Canvas
+colour.
+
+HTML and CSS only.
+
+diff --git a/browser/base/content/blanktab.css b/browser/base/content/blanktab.css
+new file mode 100644
+index 0000000000..fa5117f032
+--- /dev/null
++++ b/browser/base/content/blanktab.css
+@@ -0,0 +1,20 @@
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++/* Nebbia's new tab: fog and the logo, no script. */
++html {
++  height: 100%;
++  background:
++    url("chrome://branding/content/about-logo.svg") center 42% / 72px no-repeat,
++    radial-gradient(60% 50% at 20% 25%, light-dark(rgb(78 111 163 / 0.16), rgb(78 111 163 / 0.22)), transparent),
++    radial-gradient(55% 45% at 80% 70%, light-dark(rgb(134 188 200 / 0.2), rgb(54 64 122 / 0.3)), transparent),
++    radial-gradient(45% 40% at 55% 45%, light-dark(rgb(200 190 230 / 0.18), rgb(43 85 96 / 0.22)), transparent),
++    light-dark(#eef1f5, #12141a);
++}
++
++@media (prefers-contrast) or (forced-colors) {
++  html {
++    background: Canvas;
++  }
++}
+diff --git a/browser/base/content/blanktab.html b/browser/base/content/blanktab.html
+index a97bb60aff..9afc365063 100644
+--- a/browser/base/content/blanktab.html
++++ b/browser/base/content/blanktab.html
+@@ -9,7 +9,8 @@
+     <meta name="color-scheme" content="light dark" />
+     <meta
+       http-equiv="Content-Security-Policy"
+-      content="default-src 'none'; style-src chrome:; object-src 'none'"
++      content="default-src 'none'; style-src chrome:; img-src chrome:; object-src 'none'"
+     />
++    <link rel="stylesheet" href="chrome://browser/content/blanktab.css" />
+   </head>
+ </html>
+diff --git a/browser/base/jar.mn b/browser/base/jar.mn
+index 769a943bea..15263b3bda 100644
+--- a/browser/base/jar.mn
++++ b/browser/base/jar.mn
+@@ -34,6 +34,7 @@ browser.jar:
+         content/browser/aboutTabCrashed.js            (content/aboutTabCrashed.js)
+         content/browser/aboutTabCrashed.xhtml         (content/aboutTabCrashed.xhtml)
+         content/browser/blanktab.html                 (content/blanktab.html)
++        content/browser/blanktab.css                  (content/blanktab.css)
+         content/browser/browser.js                    (content/browser.js)
+ *       content/browser/browser.xhtml                 (content/browser.xhtml)
+         content/browser/browser-a11yUtils.js          (content/browser-a11yUtils.js)

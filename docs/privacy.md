@@ -27,10 +27,13 @@ funzioni citati sono quelli del sorgente.
 |---|---|---|
 | Telemetria Glean | non inviata già in compilazione: le build non `MOZILLA_OFFICIAL` hanno `glean_disable_upload` | `toolkit/library/rust/gkrust-features.mozbuild` |
 | Telemetria e data reporting (interfaccia compresa) | preferenze `datareporting.*`, `toolkit.telemetry.*` | `prefs/nebbia.js` |
+| `toolkit.telemetry.enabled` (registrazione "estesa") | non è una pref normale: libpref la fissa in C++ a true per le build non `MOZILLA_OFFICIAL` del canale "default", come Nebbia, e la blocca; lo stesso canale contava come "prerelease". Ora resta false: si registra solo il minimo, che comunque non parte | `patches/0109-telemetry-no-extended-recording.patch` |
+| pingsender (programma che invia i ping alla chiusura) | non compilato né incluso nel pacchetto | `patches/0110-no-pingsender.patch` |
+| Telemetria della nuova scheda, delle pagine dei risultati di ricerca, del tracciamento via email; ping "user characteristics"; invio dei rapporti delle schede andate in crash | preferenze (`…feeds.telemetry`, `…telemetry.privatePing.enabled`, `browser.search.serpEventTelemetryCategorization.enabled`, `privacy.trackingprotection.emailtracking.data_collection.enabled`, `toolkit.telemetry.user_characteristics_ping.opt-out`, `browser.tabs.crashReporting.sendReport`) | `prefs/nebbia.js` |
 | Studi, Normandy, Nimbus | `app.normandy.enabled`, `app.shield.optoutstudies.enabled`, `nimbus.rollouts.enabled` | `prefs/nebbia.js` |
 | Crash reporter | `--disable-crashreporter`: invierebbe a `crash-reports.mozilla.com` | `mozconfigs/common` |
 | Updater di Mozilla | `--disable-updater`: interroga `aus5.mozilla.org`, che non conosce Nebbia. Sostituito da `nebbia-updater` ([updates.md](updates.md)) | `mozconfigs/common` |
-| Onboarding di Firefox, CFR, UITour, promo (VPN, Relay, pin), "Altro da Mozilla" | preferenze; `about:welcome` mostra solo il setup di Nebbia, senza Nimbus ([onboarding.md](onboarding.md)) | `prefs/nebbia.js`, `patches/0302-…` |
+| Onboarding di Firefox, CFR, UITour, promo (VPN, Relay, pin), "Altro da Mozilla" | preferenze (`browser.aboutwelcome.enabled` false); il primo avvio apre il setup di Nebbia, `about:setup`, che non carica niente dalla rete ([onboarding.md](onboarding.md)) | `prefs/nebbia.js`, `patches/0301-setup.patch` |
 | Contenuti sponsorizzati, storie e meteo in nuova scheda | preferenze di ActivityStream; il meteo della nuova scheda di Firefox 162 ("Nova") ha un interruttore suo, `widgets.weather.enabled` | `prefs/nebbia.js` |
 | Consigli di estensioni in about:addons | `browser.discovery.enabled`, `extensions.getAddons.showPane`, … | `prefs/nebbia.js` |
 | Suggerimenti di ricerca, ricerche di tendenza | preferenze | `prefs/nebbia.js` |

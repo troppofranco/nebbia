@@ -1,0 +1,61 @@
+Nebbia: no extended Telemetry recording.
+
+Firefox turns extended Telemetry on for builds that are not
+MOZILLA_OFFICIAL and use the "default" update channel, which it takes for
+local developer builds: toolkit.telemetry.enabled is set to true and
+locked in C++ (Preferences.cpp, SetupTelemetryPref), and
+TelemetryControllerBase sets canRecordExtended. Nebbia's releases are
+such builds, so they recorded extended data in memory, even though
+nothing is ever sent (Glean upload is compiled out, datareporting.* and
+toolkit.telemetry.* prefs are off).
+
+The C++ change is needed because the pref is locked before any pref file
+could change it. Result: the same as Firefox release, extended recording
+off; base recording stays as in Firefox, and is never uploaded.
+
+diff --git a/modules/libpref/Preferences.cpp b/modules/libpref/Preferences.cpp
+index b4875fbae1..c200499fdb 100644
+--- a/modules/libpref/Preferences.cpp
++++ b/modules/libpref/Preferences.cpp
+@@ -4635,12 +4635,9 @@ static bool TelemetryPrefValue() {
+     return true;
+   }
+ 
+-#  ifndef MOZILLA_OFFICIAL
+-  // Local developer builds: non-official builds on the "default" channel.
+-  if (channel.EqualsLiteral("default")) {
+-    return true;
+-  }
+-#  endif
++  // Nebbia: no exception for non-official builds on the "default"
++  // channel. Firefox treats those as local developer builds and turns
++  // extended Telemetry on; Nebbia's releases are such builds.
+ 
+   // Release Candidate builds: builds that think they are release builds, but
+   // are shipped to beta users.
+diff --git a/toolkit/components/telemetry/app/TelemetryControllerBase.sys.mjs b/toolkit/components/telemetry/app/TelemetryControllerBase.sys.mjs
+index fdd0a947e9..045bc7e51d 100644
+--- a/toolkit/components/telemetry/app/TelemetryControllerBase.sys.mjs
++++ b/toolkit/components/telemetry/app/TelemetryControllerBase.sys.mjs
+@@ -86,17 +86,16 @@ export var TelemetryControllerBase = Object.freeze({
+   setTelemetryRecordingFlags() {
+     // Enable extended Telemetry on pre-release channels and disable it
+     // on Release/ESR.
+-    let prereleaseChannels = [
++    const prereleaseChannels = [
+       "nightly",
+       "nightly-autoland",
+       "nightly-try",
+       "aurora",
+       "beta",
+     ];
+-    if (!AppConstants.MOZILLA_OFFICIAL) {
+-      // Turn extended telemetry for local developer builds.
+-      prereleaseChannels.push("default");
+-    }
++    // Nebbia: no extended telemetry for non-official builds on the
++    // "default" channel (Firefox's local developer builds): Nebbia's releases
++    // are such builds.
+     const isPrereleaseChannel = prereleaseChannels.includes(
+       AppConstants.MOZ_UPDATE_CHANNEL
+     );

@@ -28,6 +28,18 @@ pref("toolkit.telemetry.firstShutdownPing.enabled", false);
 pref("toolkit.telemetry.newProfilePing.enabled", false);
 pref("toolkit.telemetry.bhrPing.enabled", false);
 pref("browser.newtabpage.activity-stream.telemetry", false); // defined-in: browser/extensions/newtab/lib/ActivityStream.sys.mjs "telemetry"
+pref("browser.newtabpage.activity-stream.feeds.telemetry", false); // defined-in: browser/extensions/newtab/lib/Store.sys.mjs "feeds.telemetry"
+pref("browser.newtabpage.activity-stream.telemetry.privatePing.enabled", false); // defined-in: browser/extensions/newtab/lib/ActivityStream.sys.mjs "telemetry.privatePing.enabled"
+// Classifies search result pages for a Glean ping.
+pref("browser.search.serpEventTelemetryCategorization.enabled", false);
+// A one-off ping with hardware and fingerprinting-related data.
+pref("toolkit.telemetry.user_characteristics_ping.opt-out", true);
+// Counts of email trackers, for Telemetry.
+pref("privacy.trackingprotection.emailtracking.data_collection.enabled", false);
+// "Send a crash report" on crashed tabs: the crash reporter is not built.
+pref("browser.tabs.crashReporting.sendReport", false);
+// toolkit.telemetry.enabled is locked by C++, so it is turned off by
+// patches/0109-telemetry-no-extended-recording.patch, not here.
 
 // --- Studies and remote experiments ----------------------------------------
 pref("app.normandy.enabled", false);
@@ -36,12 +48,11 @@ pref("app.shield.optoutstudies.enabled", false);
 pref("nimbus.rollouts.enabled", false);
 
 // --- Onboarding, recommendations and promotions ----------------------------
-// about:welcome shows Nebbia's first-run setup, not Firefox's screens
-// (patches/0302-welcome-screens.patch, docs/onboarding.md). A new profile
-// opens it once, through the welcome URL, as Firefox's official branding
-// does (browser/branding/official/pref/firefox-branding.js).
-pref("browser.aboutwelcome.enabled", true);
-pref("startup.homepage_welcome_url", "about:welcome"); // defined-in: browser/branding/official/pref/firefox-branding.js
+// Firefox's onboarding is off. A new profile opens Nebbia's own setup,
+// about:setup (patches/0301-setup.patch, docs/onboarding.md), once, through
+// the welcome URL, as Firefox's official branding does with about:welcome.
+pref("browser.aboutwelcome.enabled", false);
+pref("startup.homepage_welcome_url", "about:setup"); // defined-in: browser/branding/official/pref/firefox-branding.js
 pref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.addons", false);
 pref("browser.newtabpage.activity-stream.asrouter.userprefs.cfr.features", false);
 pref("browser.preferences.moreFromMozilla", false);
@@ -78,6 +89,19 @@ pref("browser.newtabpage.activity-stream.widgets.weather.enabled", false); // de
 // can be turned back on from the pencil button on the new tab page.
 pref("browser.newtabpage.activity-stream.feeds.topsites", false); // defined-in: browser/extensions/newtab/lib/ActivityStream.sys.mjs "feeds.topsites"
 pref("browser.topsites.contile.enabled", false);
+pref("browser.newtabpage.activity-stream.unifiedAds.tiles.enabled", false); // defined-in: browser/extensions/newtab/lib/ActivityStream.sys.mjs "unifiedAds.tiles.enabled"
+pref("browser.newtabpage.activity-stream.unifiedAds.spocs.enabled", false); // defined-in: browser/extensions/newtab/lib/ActivityStream.sys.mjs "unifiedAds.spocs.enabled"
+// No Firefox new tab page at all: new tabs and the home page are Nebbia's
+// blank page, fog and logo (patches/0205-new-tab-page.patch), and the
+// address bar takes the focus. Firefox's page runs in its own process and
+// keeps a hidden copy preloaded: about 40 MB less, measured on 162.0-3.
+pref("browser.newtabpage.enabled", false); // defined-in: browser/components/newtab/AboutNewTabRedirector.sys.mjs
+pref("browser.startup.homepage", "about:blank");
+pref("browser.newtab.preload", false);
+// No bookmarks toolbar on new tabs (Firefox shows it there, with an
+// "Import bookmarks" button): new tabs stay empty, as in Zen. The toolbar is
+// one switch away in about:setup and in the toolbar context menu.
+pref("browser.toolbars.bookmarks.visibility", "never");
 
 // --- Address bar and search -------------------------------------------------
 // The default engine is chosen in Phase 3; suggestions stay off until the
@@ -182,6 +206,17 @@ pref("sidebar.verticalTabs.dragToPinPromo.dismissed", true);
 // Settings > Appearance > Layout (patches/0202-settings-layout.patch).
 pref("nebbia.ui.floating", true); // defined-in: browser/themes/shared/nebbia/ui.css
 pref("nebbia.ui.compact", false); // defined-in: browser/themes/shared/nebbia/ui.css
+// Accent colour: fog, lagoon, pine, dusk, rose, ember, sand or graphite.
+pref("nebbia.ui.accent", "fog"); // defined-in: browser/themes/shared/nebbia/ui.css
+
+// --- Memory and startup ----------------------------------------------------
+// Web content processes started in advance and kept idle, so that a new site
+// opens without waiting for one: 1 instead of 3 (about 35 MB less). Site
+// isolation is unchanged: each site still gets its own process.
+pref("dom.ipc.processPrelaunch.fission.number", 1);
+// Records how long and how actively each page is used, for history features
+// Nebbia does not have: one database write less per page.
+pref("browser.places.interactions.enabled", false);
 
 // --- Phase 6: themes and mods ---------------------------------------------
 // Enabled mods (patches/0203-ui-mods.patch): JSON array of ids, edited from

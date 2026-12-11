@@ -13,6 +13,14 @@ browser.xhtml. Each part sits behind a -moz-pref() media query
 is switched without code, and sized by --nebbia-* variables that themes may
 override. No change to Firefox's own rules. See docs/ui.md.
 
+The same stylesheet gives Nebbia its own feel, again only by setting
+Firefox's variables: an accent colour (nebbia.ui.accent, eight palettes)
+for focus rings, buttons and links; a pale wash of that accent as the
+window frame, instead of the GTK title bar colour, when no add-on theme is
+installed; and vertical tabs as in Zen, rounded, with the selected tab
+lifted like a card and pinned tabs as tinted tiles. High contrast and
+forced colours are left alone.
+
 diff --git a/browser/base/content/browser.xhtml b/browser/base/content/browser.xhtml
 index e5ea873ace..4009713f4a 100644
 --- a/browser/base/content/browser.xhtml
@@ -39,10 +47,10 @@ index 2ee4fc2ce2..392161502a 100644
    skin/classic/browser/menupanel.css                           (../shared/menupanel.css)
 diff --git a/browser/themes/shared/nebbia/ui.css b/browser/themes/shared/nebbia/ui.css
 new file mode 100644
-index 0000000000..abc42715da
+index 0000000000..36077b8e08
 --- /dev/null
 +++ b/browser/themes/shared/nebbia/ui.css
-@@ -0,0 +1,67 @@
+@@ -0,0 +1,159 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -107,6 +115,98 @@ index 0000000000..abc42715da
 +
 +    #navigator-toolbox:is(:hover, :focus-within, :has([open])) #nav-bar {
 +      transform: none;
++    }
++  }
++}
++
++/* Accent colour, nebbia.ui.accent (chosen in about:setup). The same values
++   as ACCENTS in browser/components/nebbia/content/setup.mjs. */
++:root {
++  --nebbia-accent: light-dark(#4e6fa3, #9db8e8);
++}
++
++@media -moz-pref("nebbia.ui.accent", "lagoon") {
++  :root {
++    --nebbia-accent: light-dark(#1f8a96, #6fd0da);
++  }
++}
++
++@media -moz-pref("nebbia.ui.accent", "pine") {
++  :root {
++    --nebbia-accent: light-dark(#2f8a57, #7fd3a0);
++  }
++}
++
++@media -moz-pref("nebbia.ui.accent", "dusk") {
++  :root {
++    --nebbia-accent: light-dark(#6a4fc4, #b9a5ff);
++  }
++}
++
++@media -moz-pref("nebbia.ui.accent", "rose") {
++  :root {
++    --nebbia-accent: light-dark(#c2457a, #f49ac0);
++  }
++}
++
++@media -moz-pref("nebbia.ui.accent", "ember") {
++  :root {
++    --nebbia-accent: light-dark(#c4561f, #ffab7a);
++  }
++}
++
++@media -moz-pref("nebbia.ui.accent", "sand") {
++  :root {
++    --nebbia-accent: light-dark(#9a7423, #e6c27a);
++  }
++}
++
++@media -moz-pref("nebbia.ui.accent", "graphite") {
++  :root {
++    --nebbia-accent: light-dark(#4a5260, #b5bcc8);
++  }
++}
++
++/* High contrast keeps the system colours. */
++@media not ((forced-colors) or (prefers-contrast)) {
++  :root {
++    --color-accent-primary: var(--nebbia-accent);
++    --color-accent-primary-hover: color-mix(in srgb, var(--nebbia-accent) 85%, light-dark(black, white));
++    --color-accent-primary-active: color-mix(in srgb, var(--nebbia-accent) 70%, light-dark(black, white));
++    --color-accent-primary-selected: var(--nebbia-accent);
++    --focus-outline-color: var(--nebbia-accent);
++    --toolbar-field-focus-border-color: var(--nebbia-accent);
++  }
++
++  /* The fog: without an add-on theme, the window frame is a pale wash of the
++     accent instead of the system title bar colour. */
++  :root:not([lwtheme]) {
++    --toolbox-background-color: color-mix(in srgb, var(--nebbia-accent) 10%, light-dark(#f1f2f5, #15171c));
++    --toolbox-background-color-inactive: color-mix(in srgb, var(--nebbia-accent) 6%, light-dark(#ececef, #1a1b1f));
++    --toolbox-text-color: light-dark(#15171c, #eef0f4);
++    --toolbox-text-color-inactive: light-dark(#4a4f5a, #b5bac4);
++  }
++
++  /* Vertical tabs as in Zen: soft rounded tiles, the selected one lifted
++     like a card, no outlines. */
++  #tabbrowser-tabs[orient="vertical"] {
++    --tab-border-radius: var(--nebbia-radius);
++    --tab-background-color-hover: light-dark(rgb(255 255 255 / 0.45), rgb(255 255 255 / 0.06));
++    --tab-background-color-selected: light-dark(rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.12));
++    --tab-border-color-selected: transparent;
++    --tab-box-shadow-selected: 0 1px 2px rgb(0 0 0 / 0.08), 0 2px 8px rgb(0 0 0 / 0.04);
++
++    .tab-background {
++      transition: background-color 120ms ease, box-shadow 120ms ease;
++
++      @media (prefers-reduced-motion: reduce) {
++        transition: none;
++      }
++    }
++
++    /* Pinned tabs ("Essentials" in Zen): tinted tiles. */
++    .tabbrowser-tab[pinned] > .tab-stack > .tab-background:not([selected]) {
++      background-color: color-mix(in srgb, var(--nebbia-accent) 9%, transparent);
 +    }
 +  }
 +}

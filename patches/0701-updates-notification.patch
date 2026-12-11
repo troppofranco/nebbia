@@ -5,19 +5,19 @@ which does not know Nebbia). Without this, nothing would tell users that a
 security update is out. browser/components/nebbia/NebbiaUpdates.sys.mjs,
 run once per session from browser-idle-startup and then every 12 hours,
 runs nebbia-updater check (Subprocess.sys.mjs) when the binary sits next to
-nebbia, i.e. in release packages only; development builds and distribution
-packages, which update in their own way, run nothing.
+nebbia: in the release tarball and the Arch package, not in development
+builds, which run nothing.
 
 The browser does no update networking: nebbia-updater (crates/updater)
 talks to GitHub and verifies the minisign signature. When a release is out
 a notification offers "Update and restart", which hands the work to
 nebbia-updater update --wait-pid --restart-profile and quits: the updater
 installs once Nebbia is gone and starts it again in any case. If the
-installation is not writable by the user, the notification says how to
-update instead. Off with nebbia.updates.enabled. See docs/updates.md.
+installation is not writable by the user (a system package), the
+notification only says that an update is out and how to install it. Off with nebbia.updates.enabled. See docs/updates.md.
 
 diff --git a/browser/components/BrowserComponents.manifest b/browser/components/BrowserComponents.manifest
-index b4f3d4918f..439f75bd05 100644
+index e68056acb9..5b9527d911 100644
 --- a/browser/components/BrowserComponents.manifest
 +++ b/browser/components/BrowserComponents.manifest
 @@ -199,6 +199,7 @@ category browser-first-window-ready resource://gre/modules/SandboxUtils.sys.mjs
@@ -30,10 +30,10 @@ index b4f3d4918f..439f75bd05 100644
  category browser-idle-startup moz-src:///security/manager/ssl/RemoteSecuritySettings.sys.mjs RemoteSecuritySettings.init
 diff --git a/browser/components/nebbia/NebbiaUpdates.sys.mjs b/browser/components/nebbia/NebbiaUpdates.sys.mjs
 new file mode 100644
-index 0000000000..885bafe4c2
+index 0000000000..b94d485e89
 --- /dev/null
 +++ b/browser/components/nebbia/NebbiaUpdates.sys.mjs
-@@ -0,0 +1,123 @@
+@@ -0,0 +1,127 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -54,8 +54,8 @@ index 0000000000..885bafe4c2
 +
 +/**
 + * Update notifications. The browser does no update networking itself: it
-+ * runs nebbia-updater (next to the nebbia binary, absent from development
-+ * builds and distribution packages) to ask whether a newer release exists,
++ * runs nebbia-updater (next to the nebbia binary in release packages, absent
++ * from development builds) to ask whether a newer release exists,
 + * and, when the user accepts, to download, verify, install it and start
 + * Nebbia again once it has quit. See docs/updates.md.
 + */
@@ -108,7 +108,11 @@ index 0000000000..885bafe4c2
 +      return;
 +    }
 +    win.MozXULElement.insertFTLIfNeeded("browser/nebbia-updates.ftl");
-+    let canInstall = this.updater.parent.isWritable();
++    // nebbia-updater swaps the whole installation directory: it renames it
++    // inside its parent, so both must be writable (a directory owned by the
++    // user in a parent owned by root, such as /opt, is not enough).
++    let install = this.updater.parent;
++    let canInstall = install.isWritable() && install.parent?.isWritable();
 +    let buttons = canInstall
 +      ? [
 +          {
@@ -160,16 +164,17 @@ index 0000000000..885bafe4c2
 diff --git a/browser/components/nebbia/moz.build b/browser/components/nebbia/moz.build
 --- a/browser/components/nebbia/moz.build
 +++ b/browser/components/nebbia/moz.build
-@@ -6,5 +6,6 @@
- 
+@@ -7,6 +7,7 @@
  MOZ_SRC_FILES += [
+     "AboutSetup.sys.mjs",
      "NebbiaMods.sys.mjs",
 +    "NebbiaUpdates.sys.mjs",
-     "NebbiaWelcome.sys.mjs",
  ]
+ 
+ XPCOM_MANIFESTS += [
 diff --git a/browser/locales/en-US/browser/nebbia-updates.ftl b/browser/locales/en-US/browser/nebbia-updates.ftl
 new file mode 100644
-index 0000000000..7cfe049201
+index 0000000000..22d3251d08
 --- /dev/null
 +++ b/browser/locales/en-US/browser/nebbia-updates.ftl
 @@ -0,0 +1,13 @@
@@ -182,7 +187,7 @@ index 0000000000..7cfe049201
 +nebbia-update-available = { -brand-short-name } { $version } is available. It will be verified, installed and started after { -brand-short-name } closes.
 +# Variables:
 +#   $version (String) - The new version, e.g. 161.0.1-2
-+nebbia-update-available-manual = { -brand-short-name } { $version } is available. Update it with the tool you installed it with, or run nebbia-updater as the owner of the installation.
++nebbia-update-available-manual = { -brand-short-name } { $version } is available. Update it with the tool you installed it with, such as your package manager.
 +nebbia-update-restart =
 +    .label = Update and restart
 +    .accesskey = U

@@ -19,10 +19,10 @@ two places, on the first read and on Remote Settings updates:
 DuckDuckGo stays the default. Chrome JS only.
 
 diff --git a/toolkit/components/search/SearchEngineSelector.sys.mjs b/toolkit/components/search/SearchEngineSelector.sys.mjs
-index fc79561256..0bf3adb674 100644
+index fc79561256..1ee445265b 100644
 --- a/toolkit/components/search/SearchEngineSelector.sys.mjs
 +++ b/toolkit/components/search/SearchEngineSelector.sys.mjs
-@@ -66,6 +66,79 @@ function withoutGoogle(configuration) {
+@@ -66,6 +66,84 @@ function withoutGoogle(configuration) {
      );
  }
  
@@ -83,6 +83,11 @@ index fc79561256..0bf3adb674 100644
 + * @returns {object[]}
 + */
 +function withPrivacyEngines(configuration) {
++  // An empty configuration must stay empty, so that the selector still
++  // reports it as an error instead of running with Nebbia's two engines.
++  if (!configuration?.length) {
++    return configuration;
++  }
 +  let ids = new Set(configuration.map(r => r.identifier));
 +  return configuration
 +    .map(r =>
@@ -102,7 +107,7 @@ index fc79561256..0bf3adb674 100644
  /**
   * SearchEngineSelector parses the JSON configuration for
   * search engines and returns the applicable engines depending
-@@ -406,7 +479,7 @@ export class SearchEngineSelector {
+@@ -406,7 +484,7 @@ export class SearchEngineSelector {
        // Now call this again.
        return this.#getConfiguration(false);
      }
@@ -111,7 +116,7 @@ index fc79561256..0bf3adb674 100644
    }
  
    /**
-@@ -424,7 +497,7 @@ export class SearchEngineSelector {
+@@ -424,7 +502,7 @@ export class SearchEngineSelector {
     *   The new configuration object
     */
    _onConfigurationUpdated({ data: { current } }) {
