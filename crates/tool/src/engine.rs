@@ -289,7 +289,17 @@ fn refresh_patch(engine: &Path, patches: &[PathBuf], name: &str) -> Result<PathB
         leftovers.join(", ")
     );
     git.run(["add", "--all"])?;
-    let diff = git.run(["diff", "--cached"])?;
+    // The same format whatever the user's git config (external diff tools,
+    // colours, no prefixes), and binary changes as applicable patches.
+    let diff = git.run([
+        "diff",
+        "--cached",
+        "--no-ext-diff",
+        "--no-color",
+        "--binary",
+        "--src-prefix=a/",
+        "--dst-prefix=b/",
+    ])?;
     ensure!(!diff.trim().is_empty(), "engine/ has no changes for {name}");
     let path = &patches[index];
     let old = fs::read_to_string(path)?;

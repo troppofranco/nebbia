@@ -127,13 +127,16 @@ aggiornano con il loro gestore) non c'è, e non succede nulla.
 
 Se c'è una release nuova compare una barra in cima alla finestra:
 
-- **cartella scrivibile dall'utente** (installazione nella home): "Update and
+- **cartella scrivibile dall'utente, e anche la cartella che la contiene**
+  (installazione nella home; l'updater sostituisce la cartella intera
+  rinominandola): "Update and
   restart" avvia `nebbia-updater update --wait-pid <pid di Nebbia>
   --restart-profile <profilo> --log <profilo>/nebbia-updater.log` e chiude
   Nebbia;
-- **cartella non scrivibile** (installazione di sistema): solo il testo, che
-  dice di aggiornare con lo strumento usato per installare o di eseguire
-  `nebbia-updater` come proprietario della cartella.
+- **altrimenti** (installazione di sistema, per esempio il pacchetto Arch in
+  `/opt/nebbia`): solo il testo, che dice di aggiornare con lo strumento usato
+  per installare, come il gestore di pacchetti. Non suggerisce di eseguire
+  `nebbia-updater` da root: sostituirebbe file che appartengono a pacman.
 
 Il browser non fa traffico di rete per gli aggiornamenti: lo fa l'updater,
 fuori da Gecko. Si spegne con `nebbia.updates.enabled = false` in

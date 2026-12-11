@@ -10,6 +10,7 @@
 //! downloading anything unexpected.
 
 use std::io::Read;
+use std::time::Duration;
 
 use anyhow::{Context, Result, bail, ensure};
 use serde::Deserialize;
@@ -29,6 +30,13 @@ const HOSTS: &[&str] = &[
 const MAX_JSON: u64 = 1024 * 1024;
 const MAX_SIGNATURE: u64 = 16 * 1024;
 const MAX_PACKAGE: u64 = 512 * 1024 * 1024;
+/// GitHub sends release downloads through one or two redirects.
+const MAX_REDIRECTS: usize = 5;
+/// A connection that stalls must not hang the updater: Nebbia waits for
+/// `check`, and `update` restarts the browser only after the download.
+const TIMEOUT_CONNECT: Duration = Duration::from_secs(30);
+const TIMEOUT_RESPONSE: Duration = Duration::from_secs(60);
+const TIMEOUT_READ: Duration = Duration::from_secs(60);
 
 #[derive(Debug, Deserialize)]
 struct ApiRelease {
@@ -125,14 +133,34 @@ fn check_url(url: &str) -> Result<()> {
     Ok(())
 }
 
+/// The absolute URL a redirect points to. Only absolute HTTPS URLs and
+/// absolute paths on the same host are accepted.
+fn resolve_location(current: &str, location: &str) -> Result<String> {
+    if location.starts_with("https://") {
+        return Ok(location.to_owned());
+    }
+    if location.starts_with('/') && !location.starts_with("//") {
+        let uri: Uri = current.parse()?;
+        let authority = uri.authority().context("URL has no host")?;
+        return Ok(format!("https://{authority}{location}"));
+    }
+    bail!("unsupported redirect target {location:?}")
+}
+
 pub struct Client {
     agent: Agent,
 }
 
 impl Client {
     pub fn new() -> Self {
+        // Redirects are followed by hand (`get`), so that every hop is
+        // checked against HOSTS, not only the first URL.
         let config = Agent::config_builder()
             .https_only(true)
+            .max_redirects(0)
+            .timeout_connect(Some(TIMEOUT_CONNECT))
+            .timeout_recv_response(Some(TIMEOUT_RESPONSE))
+            .timeout_per_read(Some(TIMEOUT_READ))
             .user_agent(concat!("nebbia-updater/", env!("CARGO_PKG_VERSION")))
             .build();
         Self {
@@ -141,27 +169,43 @@ impl Client {
     }
 
     fn get(&self, url: &str, limit: u64, accept: &str) -> Result<Vec<u8>> {
-        check_url(url)?;
-        let mut response = self
-            .agent
-            .get(url)
-            .header("Accept", accept)
-            .call()
-            .with_context(|| format!("downloading {url}"))?;
-        if let Some(final_uri) = response.extensions().get::<Uri>() {
-            check_url(&final_uri.to_string())?;
+        let mut current = url.to_owned();
+        for _ in 0..=MAX_REDIRECTS {
+            check_url(&current)?;
+            let mut response = self
+                .agent
+                .get(&current)
+                .header("Accept", accept)
+                .call()
+                .with_context(|| format!("downloading {current}"))?;
+            if response.status().is_redirection() {
+                let location = response
+                    .headers()
+                    .get("location")
+                    .context("redirect without a Location header")?
+                    .to_str()
+                    .context("non-ASCII Location header")?;
+                current = resolve_location(&current, location)?;
+                continue;
+            }
+            ensure!(
+                response.status().is_success(),
+                "downloading {current}: HTTP {}",
+                response.status()
+            );
+            let mut data = Vec::new();
+            response
+                .body_mut()
+                .as_reader()
+                .take(limit + 1)
+                .read_to_end(&mut data)
+                .with_context(|| format!("reading {current}"))?;
+            if data.len() as u64 > limit {
+                bail!("{url} is larger than {limit} bytes");
+            }
+            return Ok(data);
         }
-        let mut data = Vec::new();
-        response
-            .body_mut()
-            .as_reader()
-            .take(limit + 1)
-            .read_to_end(&mut data)
-            .with_context(|| format!("reading {url}"))?;
-        if data.len() as u64 > limit {
-            bail!("{url} is larger than {limit} bytes");
-        }
-        Ok(data)
+        bail!("too many redirects for {url}")
     }
 
     pub fn latest(&self, repo: &str) -> Result<Release> {
@@ -235,6 +279,25 @@ mod tests {
         for bad in ["nebbia", "a/b/c", "../x", "a/..", "a/", "a/b?x", "a/b#"] {
             assert!(!valid_repo(bad), "{bad}");
         }
+    }
+
+    #[test]
+    fn resolves_redirects() {
+        assert_eq!(
+            resolve_location(
+                "https://github.com/a",
+                "https://objects.githubusercontent.com/x"
+            )
+            .unwrap(),
+            "https://objects.githubusercontent.com/x"
+        );
+        assert_eq!(
+            resolve_location("https://github.com/a/b", "/c").unwrap(),
+            "https://github.com/c"
+        );
+        assert!(resolve_location("https://github.com/a", "//evil.example/x").is_err());
+        assert!(resolve_location("https://github.com/a", "http://github.com/x").is_err());
+        assert!(resolve_location("https://github.com/a", "x").is_err());
     }
 
     #[test]

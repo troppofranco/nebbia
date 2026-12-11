@@ -111,8 +111,11 @@ pub fn repack(input: &Path, updater: &Path, version: &str, out_dir: &Path) -> Re
                 entry_path.display()
             );
             has_binary |= name == Path::new(TOP);
-            let header = entry.header().clone();
-            builder.append(&header, &mut entry)?;
+            // append_data writes the path again, with a GNU long-name entry
+            // when it needs one; append would keep only the raw header and
+            // truncate paths of 100 bytes or more.
+            let mut header = entry.header().clone();
+            builder.append_data(&mut header, &entry_path, &mut entry)?;
         }
         ensure!(has_binary, "the package has no {TOP}/{TOP}");
         let now = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();

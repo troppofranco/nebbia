@@ -208,11 +208,17 @@ fn update(install: &Path, repo: &str, opts: UpdateOpts) -> Result<()> {
     // Nebbia is quitting. Whatever happened so far, wait for it and start
     // it again if asked, so a failed update never leaves the user without
     // a browser.
-    install::wait_until_closed(install, pid, WAIT_FOR_EXIT)?;
-    let result = downloaded.and_then(|found| match found {
-        Some((version, package)) => install_verified(install, &version, &package),
-        None => Ok(()),
+    // If Nebbia did not close, nothing is installed (its files are in use),
+    // but it is still started again below.
+    let result = install::wait_until_closed(install, pid, WAIT_FOR_EXIT).and_then(|()| {
+        downloaded.and_then(|found| match found {
+            Some((version, package)) => install_verified(install, &version, &package),
+            None => Ok(()),
+        })
     });
+    if let Err(e) = &result {
+        say!("Update failed: {e:#}");
+    }
     if let Some(profile) = opts.restart_profile {
         install::start(install, &profile)?;
         say!("Nebbia started again.");
