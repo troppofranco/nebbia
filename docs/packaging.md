@@ -6,7 +6,7 @@ Ogni release porta `nebbia-bin-<versione>-<n>-x86_64.pkg.tar.zst`, fatto con
 `packaging/arch/PKGBUILD` dal tarball della stessa release:
 
 ```sh
-curl -fLo ~/Downloads/nebbia-bin-162.0-4-x86_64.pkg.tar.zst --create-dirs https://github.com/troppofranco/nebbia/releases/download/v162.0-4/nebbia-bin-162.0-4-x86_64.pkg.tar.zst && sudo pacman -U ~/Downloads/nebbia-bin-162.0-4-x86_64.pkg.tar.zst
+curl -fLo ~/Downloads/nebbia-bin-162.0-5-x86_64.pkg.tar.zst --create-dirs https://github.com/troppofranco/nebbia/releases/download/v162.0-5/nebbia-bin-162.0-5-x86_64.pkg.tar.zst && sudo pacman -U ~/Downloads/nebbia-bin-162.0-5-x86_64.pkg.tar.zst
 ```
 
 Prima si scarica, poi si installa il file locale. `sudo pacman -U <URL>` non
@@ -48,14 +48,14 @@ tooling shell nel repository", perché è il formato che pacman richiede.
 Per rifarlo da un tarball locale (fuori dal repository):
 
 ```sh
-mkdir /tmp/nebbia-pkg && cp packaging/arch/* dist/nebbia-162.0-4-linux-x86_64.tar.xz /tmp/nebbia-pkg/
+mkdir /tmp/nebbia-pkg && cp packaging/arch/* dist/nebbia-162.0-5-linux-x86_64.tar.xz /tmp/nebbia-pkg/
 cd /tmp/nebbia-pkg && makepkg -f
 ```
 
 `makepkg` usa il file locale se ha lo stesso nome dell'URL di `source`, e ne
 verifica lo SHA-256 scritto nel PKGBUILD.
 
-## Le release dalla 162.0-1 alla 162.0-4
+## Le release dalla 162.0-1 alla 162.0-5
 
 **162.0-1 non va usata.** Il pacchetto non conteneva `prefs/nebbia.js`:
 `mach package` copia solo i file elencati in
